@@ -35,7 +35,7 @@ jobs:
         working-directory: android
         run: ./gradlew :app:testDebugUnitTest :app:lintDebug
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: belltide-debug-apk
           path: build/app/outputs/flutter-apk/app-debug.apk
