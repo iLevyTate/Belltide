@@ -1,0 +1,76 @@
+name: CodeQL source analysis
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  analyze:
+    name: Analyze ${{ matrix.language }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: actions
+            build-mode: none
+          - language: python
+            build-mode: none
+          - language: java-kotlin
+            build-mode: manual
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        if: matrix.build-mode == 'manual'
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        if: matrix.build-mode == 'manual'
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: true
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+          db-location: ${{ runner.temp }}/belltide-codeql
+
+      - name: Compile Flutter Android
+        if: matrix.build-mode == 'manual'
+        run: |
+          flutter pub get
+          flutter build apk --debug
+
+      - name: Analyze source
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          category: /language:${{ matrix.language }}
+          output: ${{ runner.temp }}/belltide-sarif
+          # The first run validates extraction while default setup serves live alerts.
+          upload: ${{ vars.CODEQL_ADVANCED_UPLOAD == 'true' && 'always' || 'never' }}
+
+      - name: Verify Kotlin application sources were extracted
+        if: matrix.language == 'java-kotlin'
+        run: |
+          unzip -Z1 "$RUNNER_TEMP/belltide-codeql/java/src.zip" > "$RUNNER_TEMP/belltide-sources.txt"
+          files=$(grep -cE '(^|/)android/app/src/main/kotlin/.+\.kt$' "$RUNNER_TEMP/belltide-sources.txt")
+          printf 'Kotlin application files in source archive: %s\n' "$files"
+
+      - name: Report result count
+        run: jq '[.runs[].results[]?] | length' "$RUNNER_TEMP"/belltide-sarif/*.sarif
