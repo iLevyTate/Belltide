@@ -19,11 +19,12 @@ The v1 feature set and the optional ClickUp integration are implemented and cove
 - **Background reliability:** an Android foreground service with a persistent notification keeps chimes going while the screen is off. The notification shows a live countdown with pause, skip and stop controls.
 - **Presets:** save a sequence once and start it with one tap. Several timers can run at the same time.
 - **Per-step sounds:** a different chime for each step, so you know which phase starts without looking. Eighteen built-in sounds in five groups (bells, bowls and gongs, chimes, wood and mallets, tones), plus silent steps. The picker plays each sound as you tap it, so you can compare before choosing.
+- **Chimes during a step:** each step sets its own chimes independently: a sound as it starts, and optionally a steady beat while it runs, with its own gap and sound. A focus block can stay silent while the break that follows rings every 30 seconds; the gap is yours to choose, from 1 second up to just under the step's length. A chime that would land on the step's end is left out, because the next step's sound plays there. The editor draws one round as a strip, with a dot where a step's start sound plays and a tick for each chime inside it.
 - **Plays alongside other audio:** a chime mixes with music, a video or a podcast instead of stopping it, and can lower the other audio for a moment so it stays easy to hear.
 - **Volume you control:** a chime volume slider in Settings, on top of the phone's alarm or media volume. While Belltide is open, the phone's volume buttons adjust the volume chimes use. Through headphones or a Bluetooth speaker, chimes use the media volume so they mix with what you are listening to.
 - **Works on vibrate and silent:** chimes keep playing when the ringer is on vibrate or silent, or can buzz instead if you prefer.
 
-The app opens with three sample timers (a five-minute mindfulness bell, stretch holds, and a 50/10 work and rest cycle). Edit or delete them freely.
+The app opens with three sample timers (a five-minute mindfulness bell, stretch holds, and a 50/10 focus and break cycle whose break rings a soft tone every 30 seconds). Edit or delete them freely.
 
 ### ClickUp integration (optional)
 
@@ -65,7 +66,7 @@ The engine is written in Kotlin and lives in the foreground service, not in Dart
 
 1. **Foreground service.** Android keeps the process alive and, because it runs at foreground-service priority, honours its wake lock even in Doze.
 2. **Partial wake lock while a timer runs.** The CPU stays awake for the next chime. When every timer is paused, the lock is released.
-3. **Schedule computed from `SystemClock.elapsedRealtime`.** Each chime's time comes from the timer's start time and its steps, never from "now plus the step length". A late wake-up plays the chime late but does not shift any later chime. If a wake-up is more than five seconds late, that chime is skipped rather than played out of place, and if several boundaries were missed only the most recent one sounds.
+3. **Schedule computed from `SystemClock.elapsedRealtime`.** Each chime's time comes from the timer's start time and its steps, never from "now plus the step length". A late wake-up plays the chime late but does not shift any later chime. If a wake-up is more than five seconds late, that chime is skipped rather than played out of place, and if several boundaries were missed only the most recent one sounds. Chimes inside a step follow the same rules: they are timed from the step's start, keep their beat through a pause, and are dropped for the part of a step that is skipped.
 
 For timers linked to a ClickUp task, the service records each stretch of running time when the timer pauses, stops or finishes, converts it to wall-clock time, and queues it for upload on a background thread. Uploads that fail for a network, rate-limit or token problem stay in the queue and are retried when the service starts, when another entry is added, or when the app opens. An entry ClickUp refuses outright (for example because the task was deleted) is dropped and the reason is shown in Settings › ClickUp.
 
@@ -161,7 +162,7 @@ lib/
   src/clickup/                  ClickUp API client, on-device task search, connection state
   src/data/                     On-device storage (shared_preferences) and sample timers
   src/state/                    BelltideController: presets, running state, settings
-  src/ui/                       Home, editor, settings, pickers
+  src/ui/                       Home, editor, settings, pickers, logo (drawn from the launcher icon's paths)
 android/app/src/main/kotlin/io/github/ilevytate/belltide/
   MainActivity.kt               Platform channels, permission requests
   engine/                       Pure timing logic (Timeline, TimerEngine) and JSON
