@@ -8,6 +8,7 @@ import '../state/clickup_scope.dart';
 import 'brand_mark.dart';
 import 'clickup/task_picker_screen.dart';
 import 'editor_screen.dart';
+import 'ocean_header.dart';
 import 'settings_screen.dart';
 import 'timer_card.dart';
 
@@ -69,18 +70,17 @@ class _HomeScreenState extends State<HomeScreen> {
       body = _EmptyState(onCreate: (kind) => _create(context, kind));
     } else {
       body = ListView.builder(
-        padding: const EdgeInsets.fromLTRB(12, 4, 12, 96),
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 96),
         itemCount: presets.length,
         itemBuilder: (context, i) => TimerCard(key: ValueKey(presets[i].id), preset: presets[i]),
       );
     }
 
+    final running = presets.where((p) => controller.runningTimer(p.id) != null).length;
     return Scaffold(
-      appBar: AppBar(
-        title: const Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [BrandMark(), SizedBox(width: 12), Text('Belltide')],
-        ),
+      appBar: OceanHeader(
+        title: 'Belltide',
+        subtitle: running == 0 ? 'Nothing running' : '$running ${running == 1 ? 'timer' : 'timers'} running',
         actions: [
           if (clickUp.connected)
             IconButton(
@@ -143,7 +143,7 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 IconData _kindIcon(TimerKind kind) =>
-    kind == TimerKind.interval ? Icons.notifications_active_outlined : Icons.repeat_rounded;
+    kind == TimerKind.interval ? Icons.notifications_active_outlined : Icons.waves_rounded;
 
 String _kindTitle(TimerKind kind) => kind == TimerKind.interval ? 'Interval chime' : 'Sequence';
 
@@ -165,8 +165,8 @@ class _EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.notifications_none_rounded, size: 56, color: theme.colorScheme.primary),
-            const SizedBox(height: 16),
+            const BrandMark(size: 96),
+            const SizedBox(height: 20),
             Text('No timers yet', style: theme.textTheme.titleLarge),
             const SizedBox(height: 8),
             Text(

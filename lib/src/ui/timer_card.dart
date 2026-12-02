@@ -6,6 +6,7 @@ import '../util/format.dart';
 import 'clickup/task_widgets.dart';
 import 'editor_screen.dart';
 import 'running_panel.dart';
+import 'schedule_strip.dart';
 
 /// A saved timer on the home screen, with its on/off switch and live status.
 class TimerCard extends StatelessWidget {
@@ -33,11 +34,8 @@ class TimerCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Icon(
-                    preset.isInterval ? Icons.notifications_active_outlined : Icons.repeat_rounded,
-                    color: on ? scheme.onSecondaryContainer : scheme.primary,
-                  ),
-                  const SizedBox(width: 16),
+                  _KindBadge(interval: preset.isInterval, on: on),
+                  const SizedBox(width: 14),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -54,6 +52,11 @@ class TimerCard extends StatelessWidget {
                           presetDetail(preset),
                           style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                         ),
+                        if (!preset.isInterval)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8, right: 8),
+                            child: ScheduleStrip(preset: preset, height: 8, showLabels: false),
+                          ),
                         if (preset.task case final link?) LinkedTaskRow(link: link),
                       ],
                     ),
@@ -82,6 +85,41 @@ class TimerCard extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// A tinted tile with the timer's kind: gold for interval chimes, teal for
+/// sequences, and solid while the timer runs.
+class _KindBadge extends StatelessWidget {
+  const _KindBadge({required this.interval, required this.on});
+
+  final bool interval;
+  final bool on;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final Color background;
+    final Color foreground;
+    if (on) {
+      (background, foreground) = (scheme.primary, scheme.onPrimary);
+    } else if (interval) {
+      (background, foreground) = (scheme.tertiaryContainer, scheme.onTertiaryContainer);
+    } else {
+      (background, foreground) = (scheme.primaryContainer, scheme.onPrimaryContainer);
+    }
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOutCubic,
+      width: 44,
+      height: 44,
+      decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(14)),
+      child: Icon(
+        interval ? Icons.notifications_active_outlined : Icons.waves_rounded,
+        color: foreground,
+        size: 22,
       ),
     );
   }

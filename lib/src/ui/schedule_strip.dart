@@ -111,18 +111,22 @@ class _StripPainter extends CustomPainter {
       canvas.drawRRect(RRect.fromRectAndRadius(rect, radius), Paint()..color = fill);
 
       // A dot where the step's own sound plays.
-      final startX = isRtl ? rect.right : rect.left;
       final dot = math.min(size.height * 0.16, 3.5);
-      if (_startsWithSound(preset, i) && w > dot * 4) {
-        canvas.drawCircle(
-          Offset(startX + (isRtl ? -1 : 1) * (dot + 3), size.height / 2),
-          dot,
-          Paint()..color = ink,
-        );
-      }
+      final hasDot = _startsWithSound(preset, i) && w > dot * 4;
+      final dotCenter = Offset(isRtl ? rect.right - dot - 3 : rect.left + dot + 3, size.height / 2);
+      if (hasDot) canvas.drawCircle(dotCenter, dot, Paint()..color = ink);
+
+      // The step name, when it fits. Ticks stay clear of it and of the dot;
+      // in a step that rings, the name may cover at most half of them.
+      final count = step.repeatCount;
+      var label = _layoutLabel(step.displayLabel, rect, ink);
+      if (label != null && count > 0 && label.width + 8 > w / 2) label = null;
+      final labelRect = label == null
+          ? null
+          : Rect.fromCenter(center: rect.center, width: label.width + 8, height: label.height);
+      label?.paint(canvas, labelRect!.topLeft + const Offset(4, 0));
 
       // Ticks for the chimes that ring while the step runs.
-      final count = step.repeatCount;
       if (count > 0) {
         final spacing = step.repeatEvery.inMilliseconds / step.duration.inMilliseconds * w;
         final every = math.max(1, (3 / spacing).ceil());
@@ -135,41 +139,29 @@ class _StripPainter extends CustomPainter {
         for (var j = every; j <= count; j += every) {
           final dx = j * spacing;
           final tx = isRtl ? rect.right - dx : rect.left + dx;
+          if (hasDot && (tx - dotCenter.dx).abs() < dot + 2.5) continue;
+          if (labelRect != null && tx > labelRect.left && tx < labelRect.right) continue;
           canvas.drawLine(Offset(tx, top), Offset(tx, bottom), tick);
         }
       }
 
-      _label(canvas, rect, step.displayLabel, fill, ink, hasTicks: count > 0);
       x += w + _gap;
     }
   }
 
-  /// Writes the step name in the segment, on a small backing so ticks don't
-  /// run through the text. Skipped when the name doesn't fit.
-  void _label(Canvas canvas, Rect rect, String text, Color fill, Color ink, {required bool hasTicks}) {
+  /// Lays out the step name for its segment, or returns null when names are
+  /// off or this one doesn't fit.
+  TextPainter? _layoutLabel(String text, Rect rect, Color ink) {
     final style = labelStyle;
-    if (style == null || rect.height < 18) return;
+    if (style == null || rect.height < 18) return null;
     final painter = TextPainter(
       text: TextSpan(text: text, style: style.copyWith(color: ink)),
       textDirection: textDirection,
       maxLines: 1,
       ellipsis: '…',
     )..layout(maxWidth: math.max(0, rect.width - 28));
-    if (painter.width < 24 || painter.didExceedMaxLines) return;
-    final offset = Offset(
-      rect.center.dx - painter.width / 2,
-      rect.center.dy - painter.height / 2,
-    );
-    if (hasTicks) {
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(offset.dx - 4, offset.dy - 1, painter.width + 8, painter.height + 2),
-          const Radius.circular(6),
-        ),
-        Paint()..color = fill,
-      );
-    }
-    painter.paint(canvas, offset);
+    if (painter.width < 24 || painter.didExceedMaxLines) return null;
+    return painter;
   }
 
   @override
