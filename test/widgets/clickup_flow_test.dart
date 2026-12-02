@@ -59,6 +59,7 @@ void main() {
     await settle(tester);
 
     await tester.scrollUntilVisible(find.text('Link a task'), 300, scrollable: find.byType(Scrollable).first);
+    await settle(tester);
     await tester.tap(find.text('Link a task'));
     await settle(tester);
     expect(find.text('Link a ClickUp task'), findsOneWidget);

@@ -23,7 +23,9 @@ data class Position(
  * since the timer started, so pausing is handled by the caller.
  *
  * Boundary k (k >= 0) is the start of step k % n in round k / n, where n is the
- * number of steps. For a finite timer, boundary rounds * n is the finish.
+ * number of steps. For a finite timer, boundary rounds * n is the finish. A step
+ * with a repeat gap also rings at each multiple of that gap inside the step; those
+ * in-step chimes don't count as boundaries.
  */
 class Timeline(private val config: TimerConfig) {
     private val n = config.steps.size
@@ -78,6 +80,41 @@ class Timeline(private val config: TimerConfig) {
         )
     }
 
+    /**
+     * The latest chime inside the current step at or before [activeMs], or null when
+     * the step has none yet (or the timer is in its lead-in or has finished).
+     */
+    fun lastRepeatAt(activeMs: Long): InStepChime? {
+        val k = lastBoundaryAt(activeMs)
+        val step = stepAtBoundary(k) ?: return null
+        val start = boundaryTime(k)
+        val j = minOf((activeMs - start) / step.repeatMs, step.repeatCount)
+        if (j < 1) return null
+        return InStepChime(start + j * step.repeatMs, step.repeatSound.takeUnless(::isSilent))
+    }
+
+    /**
+     * Active time of the first chime inside the current step strictly after [activeMs],
+     * or null when the step has no more. A later step's chimes are found once the
+     * engine reaches that step's boundary, which always comes first.
+     */
+    fun nextRepeatAfter(activeMs: Long): Long? {
+        val k = lastBoundaryAt(activeMs)
+        val step = stepAtBoundary(k) ?: return null
+        val start = boundaryTime(k)
+        val j = (activeMs - start) / step.repeatMs + 1
+        return if (j <= step.repeatCount) start + j * step.repeatMs else null
+    }
+
+    /** The step that starts at boundary [k] if it has chimes inside it. */
+    private fun stepAtBoundary(k: Long): StepConfig? {
+        if (k < 0) return null
+        if (finishBoundary != null && k >= finishBoundary) return null
+        return config.steps[(k % n).toInt()].takeIf { it.repeatCount > 0 }
+    }
+
+    private fun isSilent(sound: String) = sound == TimerConfig.SOUND_NONE || sound.isBlank()
+
     /** The sound to play when boundary [k] is reached, or null for silence. */
     fun soundForBoundary(k: Long): String? {
         val sound = when {
@@ -85,6 +122,13 @@ class Timeline(private val config: TimerConfig) {
             k == 0L && !config.startChime -> null
             else -> config.steps[(k % n).toInt()].sound
         }
-        return sound?.takeUnless { it == TimerConfig.SOUND_NONE || it.isBlank() }
+        return sound?.takeUnless(::isSilent)
     }
 }
+
+/** A chime that rings partway through a step, at [atMs] of active time. */
+data class InStepChime(
+    val atMs: Long,
+    /** Null when the step's repeat sound is silent. */
+    val sound: String?,
+)

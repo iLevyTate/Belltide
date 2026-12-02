@@ -19,6 +19,26 @@ fun holdRest(
     finishSound = "gong",
 )
 
+/** A quiet Focus step, then a Break that starts with a double bell and rings softly on a beat. */
+fun focusBreak(
+    rounds: Int = 0,
+    breakMs: Long = 100_000,
+    repeatMs: Long = 30_000,
+    id: String = "focus",
+) = TimerConfig(
+    id = id,
+    name = "Focus and break",
+    kind = TimerConfig.KIND_SEQUENCE,
+    steps = listOf(
+        StepConfig("Focus", 60_000, TimerConfig.SOUND_NONE),
+        StepConfig("Break", breakMs, "double", repeatMs = repeatMs, repeatSound = "soft"),
+    ),
+    rounds = rounds,
+    leadInMs = 0,
+    startChime = true,
+    finishSound = "gong",
+)
+
 fun interval(
     everyMs: Long = 300_000,
     rounds: Int = 0,

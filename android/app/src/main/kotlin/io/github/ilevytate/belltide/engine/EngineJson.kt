@@ -19,6 +19,8 @@ object EngineJson {
                     label = s.optString("label", ""),
                     durationMs = s.getLong("durationMs"),
                     sound = s.optString("sound", TimerConfig.SOUND_NONE),
+                    repeatMs = s.optLong("repeatEveryMs", 0),
+                    repeatSound = s.optString("repeatSound", TimerConfig.SOUND_NONE),
                 )
             },
             rounds = o.optInt("rounds", 0),
@@ -41,12 +43,13 @@ object EngineJson {
         .put("kind", c.kind)
         .put("steps", JSONArray().also { arr ->
             c.steps.forEach { s ->
-                arr.put(
-                    JSONObject()
-                        .put("label", s.label)
-                        .put("durationMs", s.durationMs)
-                        .put("sound", s.sound),
-                )
+                val step = JSONObject()
+                    .put("label", s.label)
+                    .put("durationMs", s.durationMs)
+                    .put("sound", s.sound)
+                // Only steps that ring inside themselves carry the repeat keys.
+                if (s.repeats) step.put("repeatEveryMs", s.repeatMs).put("repeatSound", s.repeatSound)
+                arr.put(step)
             }
         })
         .put("rounds", c.rounds)

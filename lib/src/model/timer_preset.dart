@@ -16,6 +16,10 @@ enum TimerKind {
 }
 
 /// One step of a sequence, such as "Hold" for 10 seconds with a bell.
+///
+/// Each step sets its own chimes: [sound] when it starts, and optionally
+/// [repeatSound] every [repeatEvery] while it runs. A "Focus" step can stay
+/// silent while a "Break" step rings every 30 seconds.
 @immutable
 class TimerStep {
   const TimerStep({
@@ -23,7 +27,12 @@ class TimerStep {
     required this.label,
     required this.duration,
     required this.sound,
+    this.repeatEvery = Duration.zero,
+    this.repeatSound = ChimeSound.bell,
   });
+
+  /// The shortest gap between chimes inside a step.
+  static const Duration minRepeat = Duration(seconds: 1);
 
   /// Stable id so the editor can keep track of steps while they are reordered.
   final String id;
@@ -33,20 +42,61 @@ class TimerStep {
   /// Plays when this step starts.
   final ChimeSound sound;
 
-  TimerStep copyWith({String? label, Duration? duration, ChimeSound? sound}) {
+  /// Gap between chimes while the step runs. [Duration.zero] keeps the step
+  /// quiet between its start and the next step.
+  final Duration repeatEvery;
+
+  /// Plays every [repeatEvery] while the step runs. Kept when ringing is
+  /// turned off, so turning it back on restores the sound.
+  final ChimeSound repeatSound;
+
+  /// Whether the step rings while it runs, not just when it starts.
+  bool get repeats => repeatEvery > Duration.zero;
+
+  /// How many chimes play inside one pass of the step. A chime that would land
+  /// on the step's end is left out, since the next step's sound plays there.
+  int get repeatCount {
+    if (!repeats) return 0;
+    return (duration.inMilliseconds - 1) ~/ repeatEvery.inMilliseconds;
+  }
+
+  /// A label to show when the user left the step name blank.
+  String get displayLabel => label.trim().isEmpty ? 'Step' : label.trim();
+
+  TimerStep copyWith({
+    String? label,
+    Duration? duration,
+    ChimeSound? sound,
+    Duration? repeatEvery,
+    ChimeSound? repeatSound,
+  }) {
     return TimerStep(
       id: id,
       label: label ?? this.label,
       duration: duration ?? this.duration,
       sound: sound ?? this.sound,
+      repeatEvery: repeatEvery ?? this.repeatEvery,
+      repeatSound: repeatSound ?? this.repeatSound,
     );
   }
+
+  /// The same step under a new id, for a copy of a timer.
+  TimerStep withId(String newId) => TimerStep(
+    id: newId,
+    label: label,
+    duration: duration,
+    sound: sound,
+    repeatEvery: repeatEvery,
+    repeatSound: repeatSound,
+  );
 
   Map<String, Object?> toJson() => {
     'id': id,
     'label': label,
     'durationMs': duration.inMilliseconds,
     'sound': sound.id,
+    if (repeats) 'repeatEveryMs': repeatEvery.inMilliseconds,
+    if (repeats) 'repeatSound': repeatSound.id,
   };
 
   factory TimerStep.fromJson(Map<String, Object?> json) {
@@ -55,6 +105,8 @@ class TimerStep {
       label: json['label'] as String? ?? '',
       duration: Duration(milliseconds: (json['durationMs'] as num?)?.toInt() ?? 0),
       sound: ChimeSound.fromId(json['sound']),
+      repeatEvery: Duration(milliseconds: (json['repeatEveryMs'] as num?)?.toInt() ?? 0),
+      repeatSound: ChimeSound.fromId(json['repeatSound']),
     );
   }
 
@@ -64,10 +116,12 @@ class TimerStep {
       other.id == id &&
       other.label == label &&
       other.duration == duration &&
-      other.sound == sound;
+      other.sound == sound &&
+      other.repeatEvery == repeatEvery &&
+      other.repeatSound == repeatSound;
 
   @override
-  int get hashCode => Object.hash(id, label, duration, sound);
+  int get hashCode => Object.hash(id, label, duration, sound, repeatEvery, repeatSound);
 }
 
 /// A saved timer: an interval chime or a multi-step sequence.
@@ -154,6 +208,14 @@ class TimerPreset {
     for (final step in steps) {
       if (step.duration < minStep) return 'Each step needs to be at least 1 second long.';
       if (step.duration > maxStep) return 'Steps can be at most 24 hours long.';
+      if (isInterval || !step.repeats) continue;
+      if (step.repeatEvery < TimerStep.minRepeat) {
+        return 'Chimes during a step need to be at least 1 second apart.';
+      }
+      if (step.repeatCount == 0) {
+        return '${step.displayLabel} would never ring during the step. '
+            'Make the gap between its chimes shorter than the step.';
+      }
     }
     if (rounds < 0 || rounds > maxRounds) return 'Rounds must be between 1 and $maxRounds.';
     return null;
@@ -194,9 +256,12 @@ class TimerPreset {
       'steps': [
         for (final step in interval ? steps.take(1) : steps)
           {
-            'label': step.label.trim().isEmpty ? 'Step' : step.label.trim(),
+            'label': step.displayLabel,
             'durationMs': step.duration.inMilliseconds,
             'sound': step.sound.id,
+            // An interval timer is its own repeating chime.
+            if (!interval && step.repeats) 'repeatEveryMs': step.repeatEvery.inMilliseconds,
+            if (!interval && step.repeats) 'repeatSound': step.repeatSound.id,
           },
       ],
       'rounds': rounds,

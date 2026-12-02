@@ -89,6 +89,32 @@ class EngineJsonTest {
     }
 
     @Test
+    fun parsesTheSharedRepeatFixture() {
+        val config = EngineJson.parseConfig(fixture("engine_config_repeat.json"))
+        val (focus, rest) = config.steps
+        assertEquals(StepConfig("Focus", 3_000_000, TimerConfig.SOUND_NONE), focus)
+        assertEquals(
+            StepConfig("Break", 600_000, "double", repeatMs = 30_000, repeatSound = "soft"),
+            rest,
+        )
+        assertEquals(19L, rest.repeatCount)
+        val written = EngineJson.configToJson(config)
+        assertEquals(plain(JSONObject(fixture("engine_config_repeat.json"))), plain(written))
+    }
+
+    @Test
+    fun stepsWithoutRepeatsWriteNoRepeatKeys() {
+        val written = EngineJson.configToJson(EngineJson.parseConfig(fixture("engine_config.json")))
+        assertEquals(plain(JSONObject(fixture("engine_config.json"))), plain(written))
+    }
+
+    @Test
+    fun runningTimersKeepTheirInStepChimes() {
+        val parsed = EngineJson.parseRunning(EngineJson.runningToJson(listOf(RunningTimer(focusBreak(), anchorMs = 5))))
+        assertEquals(focusBreak(), parsed.single().config)
+    }
+
+    @Test
     fun configWithoutTaskHasNoLink() {
         assertNull(EngineJson.parseConfig(fixture("engine_config.json")).task)
     }

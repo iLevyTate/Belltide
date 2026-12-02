@@ -27,16 +27,27 @@ List<TimerPreset> samplePresets({String Function() id = newId}) {
       startChime: true,
       finishSound: ChimeSound.rise,
     ),
-    TimerPreset(
-      id: id(),
-      name: 'Work and rest',
-      kind: TimerKind.sequence,
-      steps: [
-        step('Work', const Duration(minutes: 50), ChimeSound.bell),
-        step('Break', const Duration(minutes: 10), ChimeSound.doubleBell),
-      ],
-      startChime: true,
-      finishSound: ChimeSound.gong,
-    ),
+    focusAndBreak(id: id),
   ];
 }
+
+/// A quiet 50-minute focus block, then a 10-minute break that opens with a
+/// double bell and rings a soft tone every 30 seconds until focus resumes.
+TimerPreset focusAndBreak({String Function() id = newId}) => TimerPreset(
+  id: id(),
+  name: 'Focus and break',
+  kind: TimerKind.sequence,
+  steps: [
+    TimerStep(id: id(), label: 'Focus', duration: const Duration(minutes: 50), sound: ChimeSound.none),
+    TimerStep(
+      id: id(),
+      label: 'Break',
+      duration: const Duration(minutes: 10),
+      sound: ChimeSound.doubleBell,
+      repeatEvery: const Duration(seconds: 30),
+      repeatSound: ChimeSound.soft,
+    ),
+  ],
+  startChime: true,
+  finishSound: ChimeSound.gong,
+);

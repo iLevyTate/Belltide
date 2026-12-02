@@ -1,11 +1,26 @@
 package io.github.ilevytate.belltide.engine
 
-/** One step of a timer, for example "Hold" for 10 seconds with the bell sound. */
+/**
+ * One step of a timer, for example "Hold" for 10 seconds with the bell sound.
+ *
+ * [sound] plays when the step starts. When [repeatMs] is set, [repeatSound] also
+ * plays every [repeatMs] while the step runs, so a "Break" can ring every 30 seconds
+ * while a "Focus" step stays quiet. A repeat that would land on or after the end of
+ * the step is left out, because the next step's own sound plays there.
+ */
 data class StepConfig(
     val label: String,
     val durationMs: Long,
     val sound: String,
-)
+    /** Gap between chimes inside the step; 0 for none. */
+    val repeatMs: Long = 0,
+    val repeatSound: String = TimerConfig.SOUND_NONE,
+) {
+    val repeats: Boolean get() = repeatMs > 0
+
+    /** How many chimes play inside the step, after its start and before its end. */
+    val repeatCount: Long get() = if (repeatMs > 0) (durationMs - 1) / repeatMs else 0
+}
 
 /** A ClickUp task a timer logs its running time to. */
 data class TaskLink(
@@ -38,6 +53,7 @@ data class TimerConfig(
     init {
         require(steps.isNotEmpty()) { "A timer needs at least one step" }
         require(steps.all { it.durationMs > 0 }) { "Step durations must be positive" }
+        require(steps.all { it.repeatMs >= 0 }) { "Step repeat gaps must be >= 0" }
         require(rounds >= 0) { "rounds must be >= 0" }
         require(leadInMs >= 0) { "leadInMs must be >= 0" }
     }

@@ -132,7 +132,11 @@ class TimerService : Service() {
             .distinct()
             .forEach(player::playChime)
         // Decode what the running timers will play next, so those chimes start on time.
-        player.prepare(engine.all.flatMap { t -> t.config.steps.map { it.sound } + t.config.finishSound })
+        player.prepare(
+            engine.all.flatMap { t ->
+                t.config.steps.flatMap { listOf(it.sound, it.repeatSound) } + t.config.finishSound
+            },
+        )
         logSegments(effects)
 
         if (persist || effects.any { it is EngineEffect.SegmentEnded }) store.saveTimers(engine.all)

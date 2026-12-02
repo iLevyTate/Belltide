@@ -313,4 +313,139 @@ class TimerEngineTest {
         engine.restore(listOf(restored), t0 + 30_000)
         assertEquals(listOf(0L to 50_000L), engine.stop("stretch", t0 + 50_000).segments())
     }
+
+    // Chimes inside a step: a quiet Focus, then a Break that rings every 30 s.
+
+    @Test
+    fun quietStepStaysSilentAndRingingStepChimesOnItsBeat() {
+        val engine = TimerEngine()
+        assertTrue(engine.start(focusBreak(rounds = 1), t0).sounds().isEmpty())
+        assertEquals(t0 + 60_000, engine.nextWakeAt())
+        val played = runUntil(engine, t0 + 1_000_000)
+        assertEquals(
+            listOf(
+                60_000L to "double",
+                90_000L to "soft", 120_000L to "soft", 150_000L to "soft",
+                160_000L to "gong",
+            ),
+            played,
+        )
+        assertTrue(engine.isEmpty)
+    }
+
+    @Test
+    fun inStepChimesRestartEachRound() {
+        val engine = TimerEngine()
+        engine.start(focusBreak(rounds = 0), t0)
+        val played = runUntil(engine, t0 + 330_000)
+        assertEquals(
+            listOf(
+                60_000L to "double", 90_000L to "soft", 120_000L to "soft", 150_000L to "soft",
+                220_000L to "double", 250_000L to "soft", 280_000L to "soft", 310_000L to "soft",
+            ),
+            played,
+        )
+    }
+
+    @Test
+    fun aChimeThatWouldLandOnTheStepEndIsLeftOut() {
+        val engine = TimerEngine()
+        engine.start(focusBreak(rounds = 1, breakMs = 90_000), t0)
+        val played = runUntil(engine, t0 + 1_000_000)
+        // 30 s and 60 s into the break; at 90 s the finish sound plays instead.
+        assertEquals(
+            listOf(60_000L to "double", 90_000L to "soft", 120_000L to "soft", 150_000L to "gong"),
+            played,
+        )
+    }
+
+    @Test
+    fun lateTickPlaysOnlyTheLatestInStepChime() {
+        val engine = TimerEngine()
+        engine.start(focusBreak(), t0)
+        // Stalled through the break's start and its first chime: only the chime sounds.
+        val effects = engine.tick(t0 + 91_000)
+        assertEquals(listOf("soft"), effects.sounds())
+        assertEquals(1, engine.snapshots(t0 + 91_000).single().stepIndex)
+        assertEquals(t0 + 120_000, engine.nextWakeAt())
+    }
+
+    @Test
+    fun veryLateInStepChimeIsSilentButKeepsTheBeat() {
+        val engine = TimerEngine(maxLatenessMs = 5_000)
+        engine.start(focusBreak(), t0)
+        assertEquals(listOf("double"), engine.tick(t0 + 60_000).sounds())
+        assertTrue(engine.tick(t0 + 97_000).sounds().isEmpty())
+        assertEquals(t0 + 120_000, engine.nextWakeAt())
+        assertEquals(listOf("soft"), engine.tick(t0 + 120_000).sounds())
+    }
+
+    @Test
+    fun pauseAndResumeKeepTheInStepBeat() {
+        val engine = TimerEngine()
+        engine.start(focusBreak(), t0)
+        engine.tick(t0 + 60_000)
+        engine.pause("focus", t0 + 75_000)
+        assertNull(engine.nextWakeAt())
+        engine.resume("focus", t0 + 200_000)
+        // 15 s of the 30 s gap were left when it paused.
+        assertEquals(t0 + 215_000, engine.nextWakeAt())
+        assertEquals(listOf("soft"), engine.tick(t0 + 215_000).sounds())
+    }
+
+    @Test
+    fun skippingIntoARingingStepStartsItsBeatFromThere() {
+        val engine = TimerEngine()
+        engine.start(focusBreak(), t0)
+        assertEquals(listOf("double"), engine.skip("focus", t0 + 10_000).sounds())
+        assertEquals(t0 + 40_000, engine.nextWakeAt())
+        assertEquals(listOf("soft"), engine.tick(t0 + 40_000).sounds())
+    }
+
+    @Test
+    fun skippingOutOfARingingStepDropsItsRemainingChimes() {
+        val engine = TimerEngine()
+        engine.start(focusBreak(), t0)
+        engine.tick(t0 + 60_000)
+        // Back to the quiet Focus step, which has no sound of its own.
+        assertTrue(engine.skip("focus", t0 + 65_000).sounds().isEmpty())
+        assertEquals(t0 + 125_000, engine.nextWakeAt())
+        // The next Break starts a full Focus later, with no soft chimes before it.
+        assertEquals(listOf(125_000L to "double"), runUntil(engine, t0 + 125_000))
+    }
+
+    @Test
+    fun skipWhilePausedIntoARingingStepDoesNotReplayOnResume() {
+        val engine = TimerEngine()
+        engine.start(focusBreak(), t0)
+        engine.pause("focus", t0 + 5_000)
+        assertTrue(engine.skip("focus", t0 + 6_000).sounds().isEmpty())
+        engine.resume("focus", t0 + 50_000)
+        assertTrue(engine.tick(t0 + 50_000).sounds().isEmpty())
+        assertEquals(t0 + 80_000, engine.nextWakeAt())
+    }
+
+    @Test
+    fun restoreDoesNotReplayInStepChimes() {
+        val engine = TimerEngine()
+        val restored = RunningTimer(focusBreak(), anchorMs = t0)
+        engine.restore(listOf(restored), t0 + 95_000)
+        assertTrue(engine.tick(t0 + 95_000).sounds().isEmpty())
+        assertEquals(t0 + 120_000, engine.nextWakeAt())
+    }
+
+    @Test
+    fun inStepChimesRunBesideAnotherTimer() {
+        val engine = TimerEngine()
+        engine.start(focusBreak(), t0)
+        engine.start(interval(everyMs = 45_000, id = "a"), t0)
+        val played = runUntil(engine, t0 + 125_000)
+        assertEquals(
+            listOf(
+                45_000L to "bowl", 60_000L to "double", 90_000L to "soft",
+                90_000L to "bowl", 120_000L to "soft",
+            ),
+            played,
+        )
+    }
 }

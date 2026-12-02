@@ -34,9 +34,10 @@ String presetSummary(TimerPreset p) {
     return 'Every ${formatSpan(p.every)} · ${p.intervalSound.label}';
   }
   const shown = 3;
-  final steps = p.steps
-      .take(shown)
-      .map((s) => '${s.label.trim().isEmpty ? 'Step' : s.label.trim()} ${formatSpan(s.duration)}');
+  final steps = p.steps.take(shown).map((s) {
+    final base = '${s.displayLabel} ${formatSpan(s.duration)}';
+    return s.repeats ? '$base (rings every ${formatSpan(s.repeatEvery)})' : base;
+  });
   final more = p.steps.length > shown ? ' · +${p.steps.length - shown} more' : '';
   return '${steps.join(' · ')}$more';
 }
@@ -50,3 +51,7 @@ String presetDetail(TimerPreset p) {
       : _plural(p.rounds, 'round', 'rounds');
   return '$count · ${formatSpan(total)} total';
 }
+
+/// What a step does while it runs: "Every 30 s · Soft tone", or "Quiet".
+String formatStepRepeat(TimerStep step) =>
+    step.repeats ? 'Every ${formatSpan(step.repeatEvery)} · ${step.repeatSound.label}' : 'Quiet';

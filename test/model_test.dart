@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:belltide/src/data/sample_presets.dart';
 import 'package:belltide/src/model/app_settings.dart';
 import 'package:belltide/src/model/audio_status.dart';
 import 'package:belltide/src/model/chime_sound.dart';
@@ -147,6 +148,87 @@ void main() {
       expect(stretchHolds().copyWith(rounds: 1000).validate(), isNotNull);
     });
 
+    group('chimes during a step', () {
+      TimerPreset focusBreak() {
+        final ids = ['focus-break', 'focus', 'break'].iterator;
+        return focusAndBreak(id: () => (ids..moveNext()).current);
+      }
+
+      test('the Focus and break sample matches the shared wire-format fixture', () {
+        final fixture = jsonDecode(File('test/fixtures/engine_config_repeat.json').readAsStringSync());
+        expect(jsonDecode(jsonEncode(focusBreak().toEngineJson())), fixture);
+      });
+
+      test('a quiet focus and a ringing break', () {
+        final p = focusBreak();
+        expect(p.steps[0].sound, ChimeSound.none);
+        expect(p.steps[0].repeats, isFalse);
+        expect(p.steps[0].repeatCount, 0);
+        expect(p.steps[1].repeats, isTrue);
+        // 30 s gaps in a 10 min break: the 20th would land on the break's end.
+        expect(p.steps[1].repeatCount, 19);
+        expect(p.validate(), isNull);
+      });
+
+      test('the gap is set per step, not fixed at 30 seconds', () {
+        final step = focusBreak().steps[1];
+        expect(step.copyWith(repeatEvery: const Duration(seconds: 45)).repeatCount, 13);
+        expect(step.copyWith(repeatEvery: const Duration(minutes: 2)).repeatCount, 4);
+        expect(
+          step.copyWith(duration: const Duration(seconds: 61), repeatEvery: const Duration(seconds: 30)).repeatCount,
+          2,
+        );
+      });
+
+      test('round-trip through JSON, and quiet steps store no repeat keys', () {
+        final p = focusBreak();
+        final json = jsonDecode(jsonEncode(p.toJson())) as Map<String, Object?>;
+        expect(TimerPreset.fromJson(json), p);
+        final steps = json['steps'] as List;
+        expect((steps[0] as Map).containsKey('repeatEveryMs'), isFalse);
+        expect((steps[1] as Map)['repeatEveryMs'], 30000);
+        expect((steps[1] as Map)['repeatSound'], 'soft');
+      });
+
+      test('turning ringing off keeps the sound for later but is not stored', () {
+        final step = focusBreak().steps[1];
+        final off = step.copyWith(repeatEvery: Duration.zero);
+        expect(off.repeats, isFalse);
+        expect(off.repeatSound, ChimeSound.soft);
+        expect(off.toJson().containsKey('repeatSound'), isFalse);
+      });
+
+      test('a gap the step can never reach, or under a second, does not validate', () {
+        final p = focusBreak();
+        final tooLong = p.copyWith(
+          steps: [p.steps[0], p.steps[1].copyWith(repeatEvery: const Duration(minutes: 10))],
+        );
+        expect(tooLong.validate(), contains('Break would never ring'));
+        final tooShort = p.copyWith(
+          steps: [p.steps[0], p.steps[1].copyWith(repeatEvery: const Duration(milliseconds: 400))],
+        );
+        expect(tooShort.validate(), contains('at least 1 second apart'));
+      });
+
+      test('interval timers never send in-step chimes to the engine', () {
+        final p = TimerPreset.interval(
+          id: 'i',
+          name: 'Bell',
+          every: const Duration(minutes: 5),
+          sound: ChimeSound.bowl,
+        );
+        final ringing = p.copyWith(
+          steps: [p.steps.single.copyWith(repeatEvery: const Duration(minutes: 10))],
+        );
+        expect(ringing.validate(), isNull);
+        expect((ringing.toEngineJson()['steps'] as List).single, {
+          'label': 'Interval',
+          'durationMs': 300000,
+          'sound': 'bowl',
+        });
+      });
+    });
+
     test('reads older or partial JSON with defaults', () {
       final p = TimerPreset.fromJson({
         'id': 'x',
@@ -158,6 +240,7 @@ void main() {
       expect(p.rounds, 0);
       expect(p.finishSound, ChimeSound.none);
       expect(p.steps.single.sound, ChimeSound.bell);
+      expect(p.steps.single.repeats, isFalse);
     });
   });
 

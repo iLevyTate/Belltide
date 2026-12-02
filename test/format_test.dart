@@ -55,5 +55,27 @@ void main() {
       );
       expect(presetSummary(long), 'A 1 s · B 2 s · C 3 s · +2 more');
     });
+
+    test('a step that rings while it runs says how often', () {
+      final focus = TimerPreset(
+        id: 'f',
+        name: 'Focus and break',
+        kind: TimerKind.sequence,
+        steps: [
+          const TimerStep(id: 'a', label: 'Focus', duration: Duration(minutes: 50), sound: ChimeSound.none),
+          const TimerStep(
+            id: 'b',
+            label: 'Break',
+            duration: Duration(minutes: 10),
+            sound: ChimeSound.doubleBell,
+            repeatEvery: Duration(seconds: 30),
+            repeatSound: ChimeSound.soft,
+          ),
+        ],
+      );
+      expect(presetSummary(focus), 'Focus 50 min · Break 10 min (rings every 30 s)');
+      expect(formatStepRepeat(focus.steps[0]), 'Quiet');
+      expect(formatStepRepeat(focus.steps[1]), 'Every 30 s · Soft tone');
+    });
   });
 }
