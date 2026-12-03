@@ -16,7 +16,7 @@ void main() {
     final h = Harness();
     await h.controller.load();
     expect(h.controller.loaded, isTrue);
-    expect(h.controller.presets.map((p) => p.name), ['Mindful bell', 'Stretch holds', 'Work and rest']);
+    expect(h.controller.presets.map((p) => p.name), ['Mindful bell', 'Stretch holds', 'Focus and break']);
     expect(h.store.values[PresetRepository.key], isNotNull);
     expect(h.engine.appliedSettings, const AppSettings());
   });
@@ -150,6 +150,25 @@ void main() {
     expect(copy.name, 'Stretch holds copy');
     expect(copy.id, isNot(original.id));
     expect(copy.steps.map((s) => s.id).toSet().intersection(original.steps.map((s) => s.id).toSet()), isEmpty);
+  });
+
+  test('copies keep each step\'s chimes, including chimes during a step', () async {
+    final h = Harness();
+    await h.controller.load();
+    final focus = h.controller.presets[2];
+    expect(focus.steps[1].repeats, isTrue);
+
+    final copy = (await h.controller.duplicatePreset(focus.id))!;
+    final linked = await h.controller.createLinkedCopy(
+      focus,
+      const TaskLink(taskId: 't1', teamId: '9001', name: 'Deep work'),
+    );
+    for (final p in [copy, linked]) {
+      expect(p.steps[0].sound, ChimeSound.none);
+      expect(p.steps[1].repeatEvery, const Duration(seconds: 30));
+      expect(p.steps[1].repeatSound, ChimeSound.soft);
+      expect(p.toEngineJson()['steps'], focus.toEngineJson()['steps']);
+    }
   });
 
   test('settings are saved and pushed to the engine', () async {

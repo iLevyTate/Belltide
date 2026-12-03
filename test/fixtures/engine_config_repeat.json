@@ -1,0 +1,13 @@
+{
+  "id": "focus-break",
+  "name": "Focus and break",
+  "kind": "sequence",
+  "steps": [
+    {"label": "Focus", "durationMs": 3000000, "sound": "none"},
+    {"label": "Break", "durationMs": 600000, "sound": "double", "repeatEveryMs": 30000, "repeatSound": "soft"}
+  ],
+  "rounds": 0,
+  "leadInMs": 0,
+  "startChime": true,
+  "finishSound": "gong"
+}

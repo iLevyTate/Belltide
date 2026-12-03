@@ -10,6 +10,8 @@ import 'clickup/task_widgets.dart';
 import '../util/format.dart';
 import 'common.dart';
 import 'duration_picker.dart';
+import 'repeat_picker.dart';
+import 'schedule_strip.dart';
 import 'sound_picker.dart';
 
 Future<void> openEditor(BuildContext context, TimerPreset preset, {bool isNew = false}) {
@@ -259,6 +261,17 @@ class _EditorScreenState extends State<EditorScreen> {
             children: [
               _nameField('Stretch holds'),
               SectionHeader('Steps', trailing: '${formatSpan(p.cycle)} per round'),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                child: ScheduleStrip(preset: p, height: 32),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                child: Text(
+                  'Each step has its own chimes: one as it starts, and an optional beat while it runs.',
+                  style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                ),
+              ),
             ],
           ),
         ),
@@ -295,6 +308,13 @@ class _EditorScreenState extends State<EditorScreen> {
                   if (picked != null) _updateStep(i, (s) => s.copyWith(duration: picked));
                 },
                 onSoundChanged: (sound) => _updateStep(i, (s) => s.copyWith(sound: sound)),
+                onPickRepeat: () async {
+                  final current = _draft.steps[i].copyWith(label: _labelFor(step).text);
+                  final picked = await showRepeatPicker(context, step: current, onPreview: _preview);
+                  if (picked != null) {
+                    _updateStep(i, (s) => s.copyWith(repeatEvery: picked.every, repeatSound: picked.sound));
+                  }
+                },
                 onPreview: _preview,
                 onRemove: () => _update((p) => p.copyWith(steps: [...p.steps]..removeAt(i))),
               );
@@ -502,6 +522,7 @@ class _StepCard extends StatelessWidget {
     required this.canRemove,
     required this.onPickDuration,
     required this.onSoundChanged,
+    required this.onPickRepeat,
     required this.onPreview,
     required this.onRemove,
   });
@@ -512,12 +533,17 @@ class _StepCard extends StatelessWidget {
   final bool canRemove;
   final VoidCallback onPickDuration;
   final ValueChanged<ChimeSound> onSoundChanged;
+  final VoidCallback onPickRepeat;
   final ValueChanged<ChimeSound> onPreview;
   final VoidCallback onRemove;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    // A gap as long as the step never rings; the chip says so before Save does.
+    final repeatTooLong = step.repeats && step.repeatCount == 0;
+
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 4),
       child: Padding(
@@ -549,37 +575,65 @@ class _StepCard extends StatelessWidget {
                     ),
                   ),
                 ),
+                const SizedBox(width: 8),
+                ActionChip(
+                  avatar: const Icon(Icons.timer_outlined, size: 18),
+                  label: Text(formatSpan(step.duration)),
+                  tooltip: 'Change length',
+                  onPressed: onPickDuration,
+                ),
                 if (canRemove)
                   IconButton(
                     tooltip: 'Remove step',
                     icon: const Icon(Icons.close),
                     onPressed: onRemove,
-                  ),
+                  )
+                else
+                  const SizedBox(width: 12),
               ],
             ),
             Padding(
-              padding: const EdgeInsets.only(left: 48),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
+              padding: const EdgeInsets.only(left: 48, right: 12),
+              child: Table(
+                columnWidths: const {0: IntrinsicColumnWidth(), 1: FlexColumnWidth()},
+                defaultVerticalAlignment: TableCellVerticalAlignment.middle,
                 children: [
-                  ActionChip(
-                    avatar: const Icon(Icons.timer_outlined, size: 18),
-                    label: Text(formatSpan(step.duration)),
-                    tooltip: 'Change length',
-                    onPressed: onPickDuration,
-                  ),
-                  ActionChip(
-                    avatar: Icon(
-                      step.sound.isSilent ? Icons.volume_off_outlined : Icons.music_note_outlined,
-                      size: 18,
+                  _row(
+                    context,
+                    'At start',
+                    ActionChip(
+                      avatar: Icon(
+                        step.sound.isSilent ? Icons.volume_off_outlined : Icons.music_note_outlined,
+                        size: 18,
+                      ),
+                      label: Text(step.sound.label),
+                      tooltip: 'Change sound',
+                      onPressed: () async {
+                        final picked = await showSoundPickerFor(context, step.sound, onPreview);
+                        if (picked != null) onSoundChanged(picked);
+                      },
                     ),
-                    label: Text(step.sound.label),
-                    tooltip: 'Change sound',
-                    onPressed: () async {
-                      final picked = await showSoundPickerFor(context, step.sound, onPreview);
-                      if (picked != null) onSoundChanged(picked);
-                    },
+                  ),
+                  _row(
+                    context,
+                    'During',
+                    ActionChip(
+                      avatar: Icon(
+                        repeatTooLong
+                            ? Icons.error_outline_rounded
+                            : step.repeats
+                            ? Icons.notifications_active_outlined
+                            : Icons.notifications_off_outlined,
+                        size: 18,
+                        color: repeatTooLong ? scheme.error : null,
+                      ),
+                      label: Text(
+                        repeatTooLong ? 'Gap longer than step' : formatStepRepeat(step),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      tooltip: 'Chimes while this step runs',
+                      onPressed: onPickRepeat,
+                    ),
                   ),
                 ],
               ),
@@ -587,6 +641,25 @@ class _StepCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+
+  TableRow _row(BuildContext context, String title, Widget chip) {
+    final theme = Theme.of(context);
+    return TableRow(
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(right: 12),
+          child: Text(
+            title,
+            style: theme.textTheme.labelLarge?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
+        ),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: chip,
+        ),
+      ],
     );
   }
 }

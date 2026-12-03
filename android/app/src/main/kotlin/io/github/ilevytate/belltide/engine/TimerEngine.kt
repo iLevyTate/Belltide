@@ -11,6 +11,8 @@ class RunningTimer(
     var nextBoundary: Long = 0,
     /** Clock time when the current stretch of running time began; null while paused. */
     var segmentStartMs: Long? = null,
+    /** Active time up to which chimes inside steps have been handled. */
+    var repeatCursorMs: Long = -1,
 ) {
     val timeline = Timeline(config)
     val paused: Boolean get() = pausedAtMs != null
@@ -116,6 +118,7 @@ class TimerEngine(
             // Older saved state had no segment; count from now so no time is lost.
             if (!timer.paused && timer.segmentStartMs == null) timer.segmentStartMs = now
             timer.nextBoundary = k + 1
+            timer.repeatCursorMs = timer.activeMs(now)
             timers[timer.config.id] = timer
         }
         return effects
@@ -154,6 +157,8 @@ class TimerEngine(
         val active = timer.activeMs(now)
         val target = maxOf(timer.timeline.lastBoundaryAt(active + toleranceMs) + 1, timer.nextBoundary)
         timer.anchorMs -= timer.timeline.boundaryTime(target) - active
+        // Chimes inside the skipped part of the step never ring.
+        timer.repeatCursorMs = maxOf(timer.repeatCursorMs, timer.timeline.boundaryTime(target))
         if (!timer.paused) return tick(now) + EngineEffect.Advanced(id)
 
         val finish = timer.timeline.finishBoundary
@@ -165,7 +170,7 @@ class TimerEngine(
         return listOf(EngineEffect.Advanced(id))
     }
 
-    /** Handles every boundary reached by [now]. */
+    /** Handles every boundary, and every chime inside a step, reached by [now]. */
     fun tick(now: Long): List<EngineEffect> {
         val effects = mutableListOf<EngineEffect>()
         val iterator = timers.values.iterator()
@@ -173,14 +178,26 @@ class TimerEngine(
             val timer = iterator.next()
             if (timer.paused) continue
             val active = timer.activeMs(now)
-            val k = timer.timeline.lastBoundaryAt(active + toleranceMs)
+            val reached = active + toleranceMs
+            val k = timer.timeline.lastBoundaryAt(reached)
+            val repeat = timer.timeline.lastRepeatAt(reached)?.takeIf { it.atMs > timer.repeatCursorMs }
+            timer.repeatCursorMs = maxOf(timer.repeatCursorMs, reached)
+            val id = timer.config.id
+
+            if (repeat != null) {
+                // An in-step chime always comes after its step's start, so it is the
+                // most recent sound due and the only one played.
+                if (active - repeat.atMs <= maxLatenessMs) {
+                    repeat.sound?.let { effects += EngineEffect.Play(id, it) }
+                }
+            } else if (k >= timer.nextBoundary) {
+                val lateness = active - timer.timeline.boundaryTime(k)
+                if (lateness <= maxLatenessMs) {
+                    timer.timeline.soundForBoundary(k)?.let { effects += EngineEffect.Play(id, it) }
+                }
+            }
             if (k < timer.nextBoundary) continue
 
-            val id = timer.config.id
-            val lateness = active - timer.timeline.boundaryTime(k)
-            if (lateness <= maxLatenessMs) {
-                timer.timeline.soundForBoundary(k)?.let { effects += EngineEffect.Play(id, it) }
-            }
             timer.nextBoundary = k + 1
             effects += EngineEffect.Advanced(id)
 
@@ -196,10 +213,14 @@ class TimerEngine(
         return effects
     }
 
-    /** Clock time of the next boundary across all running timers, or null if none. */
+    /** Clock time of the next boundary or in-step chime across all running timers, or null if none. */
     fun nextWakeAt(): Long? = timers.values
         .filter { !it.paused }
-        .minOfOrNull { it.anchorMs + it.timeline.boundaryTime(it.nextBoundary) }
+        .minOfOrNull { t ->
+            val boundary = t.timeline.boundaryTime(t.nextBoundary)
+            val repeat = t.timeline.nextRepeatAfter(t.repeatCursorMs) ?: Long.MAX_VALUE
+            t.anchorMs + minOf(boundary, repeat)
+        }
 
     fun snapshots(now: Long): List<TimerSnapshot> = timers.values.map { snapshotOf(it, now) }
 

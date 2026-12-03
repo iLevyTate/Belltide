@@ -48,6 +48,7 @@ void main() {
     expect(find.text('Stretch holds'), findsOneWidget);
     expect(find.text('Hold 10 s · Rest 30 s'), findsOneWidget);
     expect(find.text('10 rounds · 6 min 45 s total'), findsOneWidget);
+    expect(find.text('Focus 50 min · Break 10 min (rings every 30 s)'), findsOneWidget);
     expect(find.byType(Switch), findsNWidgets(3));
   });
 
@@ -164,6 +165,7 @@ void main() {
     await settle(tester);
 
     await tester.enterText(find.byType(TextField).first, 'Physio');
+    await reveal(tester, find.text('Add step'));
     await tester.tap(find.text('Add step'));
     await tester.pump();
     expect(find.text('Step 3'), findsOneWidget);
@@ -175,6 +177,86 @@ void main() {
     expect(saved.name, 'Physio');
     expect(saved.steps.map((s) => s.label), ['Hold', 'Rest', 'Step 3']);
     expect(saved.steps[2].sound.id, 'chime');
+  });
+
+  testWidgets('each step sets its own chimes: a quiet step and one that rings on a beat', (tester) async {
+    final h = await pumpApp(tester);
+    await tester.tap(find.text('New timer'));
+    await settle(tester);
+    await tester.tap(find.text('Sequence'));
+    await settle(tester);
+    await tester.enterText(find.byType(TextField).first, 'Focus');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await settle(tester);
+
+    // Both steps start out quiet while they run.
+    final quiet = find.text('Quiet', skipOffstage: false);
+    expect(quiet, findsNWidgets(2));
+    await tester.ensureVisible(quiet.at(1));
+    await settle(tester);
+    await tester.tap(quiet.at(1));
+    await settle(tester);
+    expect(find.text('During Rest'), findsOneWidget);
+    expect(find.text('Rest stays quiet until the next step starts.'), findsOneWidget);
+    // Only gaps shorter than the 30 s step are offered.
+    expect(find.text('Every 30 s'), findsNothing);
+
+    await tester.tap(find.text('Every 10 s'));
+    await settle(tester);
+    expect(find.text('Rings 2 times during each 30 s Rest.'), findsOneWidget);
+
+    await tester.tap(find.text('Sound while running'));
+    await settle(tester);
+    expect(find.text('Silent'), findsNothing);
+    await tester.ensureVisible(find.text('Kalimba'));
+    await tester.pump();
+    await tester.tap(find.text('Kalimba'));
+    await tester.pump();
+    await tester.tap(find.text('Use Kalimba'));
+    await settle(tester);
+    await tester.tap(find.text('Set'));
+    await settle(tester);
+    expect(find.text('Every 10 s · Kalimba'), findsOneWidget);
+
+    // The first step starts silently and stays quiet.
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 300));
+    await settle(tester);
+    await tester.tap(find.text('Bell').first);
+    await settle(tester);
+    await tester.ensureVisible(find.text('Silent'));
+    await tester.pump();
+    await tester.tap(find.text('Silent'));
+    await tester.pump();
+    await tester.tap(find.text('Use Silent'));
+    await settle(tester);
+
+    await tester.tap(find.text('Save'));
+    await settle(tester);
+    final saved = h.controller.presets.last;
+    expect(saved.steps[0].sound, ChimeSound.none);
+    expect(saved.steps[0].repeats, isFalse);
+    expect(saved.steps[1].repeatEvery, const Duration(seconds: 10));
+    expect(saved.steps[1].repeatSound, ChimeSound.kalimba);
+    expect(h.engine.previewed, contains(ChimeSound.kalimba));
+    expect(find.text('Hold 10 s · Rest 30 s (rings every 10 s)'), findsOneWidget);
+  });
+
+  testWidgets('a step too short for any preset gap offers quiet or a custom gap', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('Stretch holds'));
+    await settle(tester);
+    await tester.tap(find.text('Quiet').first);
+    await settle(tester);
+    expect(find.text('During Hold'), findsOneWidget);
+    expect(find.textContaining('Every '), findsNothing);
+    expect(find.text('Custom'), findsOneWidget);
+
+    // Dismissing the sheet changes nothing.
+    await tester.tapAt(const Offset(400, 10));
+    await settle(tester);
+    await tester.pageBack();
+    await settle(tester);
+    expect(find.text('Discard changes?'), findsNothing);
   });
 
   testWidgets('leaving the editor with changes asks first', (tester) async {

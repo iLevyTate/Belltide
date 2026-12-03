@@ -90,4 +90,36 @@ class TimelineTest {
         )
         assertNull(Timeline(config).soundForBoundary(2))
     }
+
+    @Test
+    fun inStepChimesFallStrictlyInsideTheirStep() {
+        val t = Timeline(focusBreak(rounds = 2))
+        // Focus (0-60 s) has none; Break (60-160 s) rings at 90, 120 and 150 s.
+        assertNull(t.lastRepeatAt(59_999))
+        assertNull(t.lastRepeatAt(89_999))
+        assertEquals(InStepChime(90_000, "soft"), t.lastRepeatAt(90_000))
+        assertEquals(InStepChime(150_000, "soft"), t.lastRepeatAt(159_999))
+        assertNull(t.lastRepeatAt(160_000))
+        assertEquals(InStepChime(250_000, "soft"), t.lastRepeatAt(255_000))
+        // After the finish there is nothing left to ring.
+        assertNull(t.lastRepeatAt(1_000_000))
+    }
+
+    @Test
+    fun nextRepeatLooksOnlyInsideTheCurrentStep() {
+        val t = Timeline(focusBreak(rounds = 2))
+        assertNull(t.nextRepeatAfter(-1))
+        assertNull(t.nextRepeatAfter(10_000))
+        assertEquals(90_000L, t.nextRepeatAfter(60_000))
+        assertEquals(120_000L, t.nextRepeatAfter(90_000))
+        assertNull(t.nextRepeatAfter(150_000))
+    }
+
+    @Test
+    fun aRepeatGapAsLongAsTheStepNeverRings() {
+        val t = Timeline(focusBreak(breakMs = 30_000, repeatMs = 30_000))
+        assertNull(t.lastRepeatAt(89_999))
+        assertNull(t.nextRepeatAfter(60_000))
+        assertEquals(0L, StepConfig("Break", 30_000, "bell", repeatMs = 30_000, repeatSound = "bell").repeatCount)
+    }
 }

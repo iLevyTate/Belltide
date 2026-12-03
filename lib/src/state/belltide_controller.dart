@@ -207,7 +207,7 @@ class BelltideController extends ChangeNotifier {
     final copy = source.copyWith(
       id: _newId(),
       name: '${source.displayName} copy',
-      steps: [for (final s in source.steps) TimerStep(id: _newId(), label: s.label, duration: s.duration, sound: s.sound)],
+      steps: [for (final s in source.steps) s.withId(_newId())],
     );
     _presets = [..._presets]..insert(index + 1, copy);
     notifyListeners();
@@ -219,10 +219,7 @@ class BelltideController extends ChangeNotifier {
   Future<TimerPreset> createLinkedCopy(TimerPreset template, TaskLink task) async {
     final copy = template.copyWith(
       id: _newId(),
-      steps: [
-        for (final s in template.steps)
-          TimerStep(id: _newId(), label: s.label, duration: s.duration, sound: s.sound),
-      ],
+      steps: [for (final s in template.steps) s.withId(_newId())],
       task: task,
     );
     final index = _presets.indexWhere((p) => p.id == template.id);
