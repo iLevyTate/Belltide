@@ -5,6 +5,7 @@ import 'package:belltide/src/model/chime_sound.dart';
 import 'package:belltide/src/model/running_timer.dart';
 import 'package:belltide/src/model/timer_preset.dart';
 import 'package:belltide/src/ui/brand_mark.dart';
+import 'package:belltide/src/ui/theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -290,6 +291,19 @@ void main() {
     await tester.tap(find.text('Undo'));
     await settle(tester);
     expect(h.controller.presets.first.name, 'Mindful bell');
+  });
+
+  testWidgets('the undo message goes away on its own', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.byTooltip('More for Mindful bell'));
+    await settle(tester);
+    await tester.tap(find.text('Delete'));
+    await settle(tester);
+    expect(find.text('Undo'), findsOneWidget);
+
+    await tester.pump(actionSnackBarDuration);
+    await settle(tester);
+    expect(find.text('Undo'), findsNothing);
   });
 
   testWidgets('settings change the chime volume and vibration', (tester) async {

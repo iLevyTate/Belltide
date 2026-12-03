@@ -6,6 +6,10 @@ const Color belltideSeed = Color(0xFF1F6F78);
 /// The bell's gold from the logo, used for the accent (tertiary) colors.
 const Color belltideGold = Color(0xFFF6B84B);
 
+/// How long a message with an action (Undo, Restart) stays up. Flutter keeps
+/// those until tapped unless they opt out, so each one sets `persist: false`.
+const Duration actionSnackBarDuration = Duration(seconds: 5);
+
 ThemeData belltideTheme(Brightness brightness) {
   final gold = ColorScheme.fromSeed(seedColor: belltideGold, brightness: brightness);
   final scheme = ColorScheme.fromSeed(seedColor: belltideSeed, brightness: brightness).copyWith(
