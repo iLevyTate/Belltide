@@ -13,6 +13,7 @@ import 'duration_picker.dart';
 import 'repeat_picker.dart';
 import 'schedule_strip.dart';
 import 'sound_picker.dart';
+import 'theme.dart';
 
 Future<void> openEditor(BuildContext context, TimerPreset preset, {bool isNew = false}) {
   return Navigator.of(context).push(
@@ -472,6 +473,8 @@ class _EditorScreenState extends State<EditorScreen> {
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
+            duration: actionSnackBarDuration,
+            persist: false,
             content: Text('Saved. ${preset.displayName} keeps its old pattern until restarted.'),
             action: SnackBarAction(label: 'Restart', onPressed: () => controller.start(preset)),
           ),
@@ -503,6 +506,8 @@ class _EditorScreenState extends State<EditorScreen> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
+          duration: actionSnackBarDuration,
+          persist: false,
           content: Text('Deleted ${preset.displayName}'),
           action: SnackBarAction(
             label: 'Undo',

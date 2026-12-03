@@ -7,6 +7,7 @@ import 'clickup/task_widgets.dart';
 import 'editor_screen.dart';
 import 'running_panel.dart';
 import 'schedule_strip.dart';
+import 'theme.dart';
 
 /// A saved timer on the home screen, with its on/off switch and live status.
 class TimerCard extends StatelessWidget {
@@ -150,6 +151,8 @@ class _CardMenu extends StatelessWidget {
               ..hideCurrentSnackBar()
               ..showSnackBar(
                 SnackBar(
+                  duration: actionSnackBarDuration,
+                  persist: false,
                   content: Text('Deleted ${preset.displayName}'),
                   action: SnackBarAction(
                     label: 'Undo',
