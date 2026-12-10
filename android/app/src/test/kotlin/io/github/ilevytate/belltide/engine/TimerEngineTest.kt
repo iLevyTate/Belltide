@@ -133,6 +133,91 @@ class TimerEngineTest {
     }
 
     @Test
+    fun previousRestartsThePriorRoundWithoutReplayingAnOldChime() {
+        val engine = TimerEngine()
+        engine.start(holdRest(rounds = 2), t0)
+        engine.tick(t0 + 39_990)
+
+        val now = t0 + 39_995
+        assertEquals(listOf("wood"), engine.navigate("stretch", now).sounds())
+        val snapshot = engine.snapshots(now).single()
+        assertEquals(1L, snapshot.round)
+        assertEquals(1, snapshot.stepIndex)
+        assertEquals(30_000L, snapshot.stepRemainingMs)
+        assertEquals(now + 30_000, engine.nextWakeAt())
+        assertTrue(engine.tick(now).sounds().isEmpty())
+        assertEquals(listOf("bell"), engine.tick(now + 30_000).sounds())
+    }
+
+    @Test
+    fun jumpingBackIntoABreakResetsItsRepeatChimesAndKeepsActualTime() {
+        val engine = TimerEngine()
+        engine.start(focusBreak(), t0)
+        engine.tick(t0 + 60_000)
+        engine.tick(t0 + 90_000)
+        engine.tick(t0 + 160_000)
+
+        val now = t0 + 162_000
+        assertEquals(listOf("double"), engine.navigate("focus", now, stepIndex = 1).sounds())
+        assertEquals(2L, engine.snapshots(now).single().round)
+        assertEquals(now + 30_000, engine.nextWakeAt())
+        assertTrue(engine.tick(now).sounds().isEmpty())
+        assertEquals(listOf("soft"), engine.tick(now + 30_000).sounds())
+
+        val back = now + 35_000
+        assertTrue(engine.navigate("focus", back).sounds().isEmpty())
+        assertEquals(listOf("double"), engine.navigate("focus", back, stepIndex = 1).sounds())
+        assertEquals(back + 30_000, engine.nextWakeAt())
+        val segment = engine.stop("focus", back + 1_000).segments().single()
+        assertEquals(t0, segment.startMs)
+        assertEquals(back + 1_000, segment.endMs)
+    }
+
+    @Test
+    fun pausedJumpOutOfLeadInStartsTheSelectedSectionSilently() {
+        val engine = TimerEngine()
+        engine.start(holdRest(leadInMs = 5_000), t0)
+        engine.pause("stretch", t0 + 1_000)
+
+        val now = t0 + 10_000
+        assertTrue(engine.navigate("stretch", now, stepIndex = 1).sounds().isEmpty())
+        assertTrue(engine.snapshots(now).single().paused)
+        assertEquals("Rest", engine.snapshots(now).single().stepLabel)
+        assertEquals(30_000L, engine.snapshots(now).single().stepRemainingMs)
+        assertNull(engine.nextWakeAt())
+        engine.resume("stretch", now + 1_000)
+        assertTrue(engine.tick(now + 1_000).sounds().isEmpty())
+        assertEquals(now + 31_000, engine.nextWakeAt())
+    }
+
+    @Test
+    fun navigationIgnoresUnavailableDestinations() {
+        val engine = TimerEngine()
+        engine.start(holdRest(), t0)
+        engine.start(interval(), t0)
+        assertTrue(engine.navigate("stretch", t0 + 1_000).isEmpty())
+        assertTrue(engine.navigate("stretch", t0 + 1_000, stepIndex = 0).isEmpty())
+        assertTrue(engine.navigate("stretch", t0 + 1_000, stepIndex = 2).isEmpty())
+        assertTrue(engine.navigate("mindful", t0 + 1_000, stepIndex = 0).isEmpty())
+        assertEquals(9_000L, engine.snapshots(t0 + 1_000).first().stepRemainingMs)
+    }
+
+    @Test
+    fun restoredJumpKeepsItsDestinationAndDoesNotReplayTheEntryChime() {
+        val engine = TimerEngine()
+        engine.start(focusBreak(), t0)
+        val now = t0 + 5_000
+        engine.navigate("focus", now, stepIndex = 1)
+
+        val restored = TimerEngine()
+        restored.restore(EngineJson.parseRunning(EngineJson.runningToJson(engine.all)), now + 1_000)
+        assertEquals("Break", restored.snapshots(now + 1_000).single().stepLabel)
+        assertEquals(99_000L, restored.snapshots(now + 1_000).single().stepRemainingMs)
+        assertTrue(restored.tick(now + 1_000).sounds().isEmpty())
+        assertEquals(now + 30_000, restored.nextWakeAt())
+    }
+
+    @Test
     fun skipOutOfLeadInStartsFirstStep() {
         val engine = TimerEngine()
         engine.start(holdRest(leadInMs = 5_000), t0)

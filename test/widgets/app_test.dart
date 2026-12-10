@@ -99,6 +99,30 @@ void main() {
     await settle(tester);
   });
 
+  testWidgets('a paused sequence navigates using the running configuration', (tester) async {
+    final h = await pumpApp(tester);
+    final id = h.controller.presets[1].id;
+    h.engine.emit(
+      EngineState.fromJson('''
+        {"timers":[{"id":"$id","kind":"sequence","status":"paused",
+          "stepIndex":1,"stepCount":2,"stepLabel":"Rest","round":1,"rounds":2,
+          "stepDurationMs":30000,"stepRemainingMs":25000,"totalRemainingMs":65000,
+          "steps":[{"label":"Warm-up","durationMs":10000},{"label":"Rest","durationMs":30000}]}]}
+      ''', h.clock.now()),
+    );
+    await settle(tester);
+
+    await tester.tap(find.byTooltip('Previous section'));
+    expect(h.engine.calls.last, 'navigate:$id:null');
+    await tester.tap(find.text('Jump to section'));
+    await settle(tester);
+    expect(find.text('0:10'), findsOneWidget);
+    expect(tester.widget<ListTile>(find.widgetWithText(ListTile, 'Rest')).selected, isTrue);
+    await tester.tap(find.text('Warm-up'));
+    await settle(tester);
+    expect(h.engine.calls.last, 'navigate:$id:0');
+  });
+
   testWidgets('a paused interval timer says so and offers resume', (tester) async {
     final h = await pumpApp(tester);
     final preset = h.controller.presets.first;

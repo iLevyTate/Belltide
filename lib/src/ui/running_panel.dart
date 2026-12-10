@@ -75,6 +75,28 @@ class _RunningPanelState extends State<RunningPanel> with SingleTickerProviderSt
     return t.rounds > 0 ? '${step}Round ${t.round} of ${t.rounds}' : '${step}Round ${t.round}';
   }
 
+  Future<void> _jumpToSection() async {
+    final timer = widget.timer;
+    final index = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: const Text('Jump to section'),
+        children: [
+          for (final (index, step) in timer.steps.indexed)
+            ListTile(
+              title: Text(step.label.trim().isEmpty ? 'Step ${index + 1}' : step.label),
+              trailing: Text(formatClock(step.duration)),
+              selected: !timer.inLeadIn && index == timer.stepIndex,
+              onTap: !timer.inLeadIn && index == timer.stepIndex ? null : () => Navigator.pop(dialogContext, index),
+            ),
+        ],
+      ),
+    );
+    if (index != null && mounted) {
+      await BelltideScope.read(context).navigate(timer.id, stepIndex: index);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final controller = BelltideScope.read(context);
@@ -86,6 +108,8 @@ class _RunningPanelState extends State<RunningPanel> with SingleTickerProviderSt
     _shownClock = formatClock(remaining);
     _shownProgress = t.stepProgressAt(_now);
     final roundText = _roundText;
+    final finishesSequence =
+        !t.isInterval && !t.inLeadIn && t.round == t.rounds && t.stepIndex == t.stepCount - 1;
 
     return Padding(
       padding: const EdgeInsets.only(top: 16),
@@ -144,8 +168,20 @@ class _RunningPanelState extends State<RunningPanel> with SingleTickerProviderSt
                 onPressed: () => t.paused ? controller.resume(t.id) : controller.pause(t.id),
               ),
               const SizedBox(width: 4),
+              if (!t.isInterval)
+                IconButton(
+                  tooltip: 'Previous section',
+                  icon: const Icon(Icons.skip_previous_rounded),
+                  onPressed: !t.inLeadIn && (t.round > 1 || t.stepIndex > 0)
+                      ? () => controller.navigate(t.id)
+                      : null,
+                ),
               IconButton(
-                tooltip: t.isInterval ? 'Chime now and restart the interval' : 'Skip to the next step',
+                tooltip: t.isInterval
+                    ? 'Chime now and restart the interval'
+                    : finishesSequence
+                    ? 'Finish sequence'
+                    : 'Skip to the next step',
                 icon: const Icon(Icons.skip_next_rounded),
                 onPressed: () => controller.skip(t.id),
               ),
@@ -160,6 +196,11 @@ class _RunningPanelState extends State<RunningPanel> with SingleTickerProviderSt
                 ),
             ],
           ),
+          if (!t.isInterval && t.steps.isNotEmpty)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(onPressed: _jumpToSection, child: const Text('Jump to section')),
+            ),
         ],
       ),
     );

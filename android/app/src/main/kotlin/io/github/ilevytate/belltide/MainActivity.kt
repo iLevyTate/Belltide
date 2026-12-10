@@ -115,6 +115,10 @@ class MainActivity : FlutterActivity() {
                 "pause" -> command(TimerService.ACTION_PAUSE, call, result)
                 "resume" -> command(TimerService.ACTION_RESUME, call, result)
                 "skip" -> command(TimerService.ACTION_SKIP, call, result)
+                "navigate" -> {
+                    TimerService.send(this, TimerService.ACTION_NAVIGATE, call.requireArg("id"), call.argument<Int>("stepIndex"))
+                    result.success(null)
+                }
                 "stop" -> command(TimerService.ACTION_STOP, call, result)
                 "stopAll" -> {
                     TimerService.send(this, TimerService.ACTION_STOP_ALL)

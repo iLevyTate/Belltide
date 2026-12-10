@@ -53,6 +53,7 @@ data class TimerSnapshot(
     val stepIndex: Int,
     val stepCount: Int,
     val stepLabel: String,
+    val steps: List<StepConfig>,
     /** One-based round number. */
     val round: Long,
     /** 0 when the timer repeats until stopped. */
@@ -170,6 +171,36 @@ class TimerEngine(
         return listOf(EngineEffect.Advanced(id))
     }
 
+    /**
+     * Starts a section in the current round, or the previous section if no index
+     * is supplied. The previous section can be in the preceding round.
+     */
+    fun navigate(id: String, now: Long, stepIndex: Int? = null): List<EngineEffect> {
+        val timer = timers[id] ?: return emptyList()
+        val steps = timer.config.steps
+        if (timer.config.isInterval || (stepIndex != null && stepIndex !in steps.indices)) return emptyList()
+
+        val active = timer.activeMs(now)
+        val current = maxOf(timer.timeline.lastBoundaryAt(active), timer.nextBoundary - 1)
+        if (current == timer.timeline.finishBoundary) return emptyList()
+        val target = if (stepIndex == null) {
+            current - 1
+        } else {
+            val roundStart = (current.coerceAtLeast(0) / steps.size) * steps.size
+            roundStart + stepIndex
+        }
+        if (target < 0 || target == current) return emptyList()
+
+        val targetTime = timer.timeline.boundaryTime(target)
+        timer.anchorMs += active - targetTime
+        timer.nextBoundary = target + 1
+        timer.repeatCursorMs = targetTime
+
+        val sound = if (timer.paused) null else timer.timeline.soundForBoundary(target)
+        val advanced = EngineEffect.Advanced(id)
+        return if (sound == null) listOf(advanced) else listOf(EngineEffect.Play(id, sound), advanced)
+    }
+
     /** Handles every boundary, and every chime inside a step, reached by [now]. */
     fun tick(now: Long): List<EngineEffect> {
         val effects = mutableListOf<EngineEffect>()
@@ -239,6 +270,7 @@ class TimerEngine(
             stepIndex = pos.stepIndex,
             stepCount = config.steps.size,
             stepLabel = if (pos.inLeadIn) "" else step.label,
+            steps = config.steps,
             round = pos.round + 1,
             rounds = config.rounds,
             stepDurationMs = pos.endMs - pos.startMs,
