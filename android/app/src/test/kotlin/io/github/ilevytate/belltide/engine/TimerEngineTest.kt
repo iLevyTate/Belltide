@@ -168,9 +168,7 @@ class TimerEngineTest {
         assertTrue(engine.navigate("focus", back).sounds().isEmpty())
         assertEquals(listOf("double"), engine.navigate("focus", back, stepIndex = 1).sounds())
         assertEquals(back + 30_000, engine.nextWakeAt())
-        val segment = engine.stop("focus", back + 1_000).segments().single()
-        assertEquals(t0, segment.startMs)
-        assertEquals(back + 1_000, segment.endMs)
+        assertEquals(listOf(0L to back + 1_000 - t0), engine.stop("focus", back + 1_000).segments())
     }
 
     @Test
