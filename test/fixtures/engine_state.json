@@ -9,6 +9,10 @@
       "stepIndex": 1,
       "stepCount": 2,
       "stepLabel": "Rest",
+      "steps": [
+        {"label": "Hold", "durationMs": 10000},
+        {"label": "Rest", "durationMs": 30000}
+      ],
       "round": 1,
       "rounds": 10,
       "stepDurationMs": 30000,

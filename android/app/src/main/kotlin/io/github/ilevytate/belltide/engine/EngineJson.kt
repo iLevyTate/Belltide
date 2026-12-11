@@ -75,6 +75,11 @@ object EngineJson {
                     .put("stepIndex", s.stepIndex)
                     .put("stepCount", s.stepCount)
                     .put("stepLabel", s.stepLabel)
+                    .put("steps", JSONArray().also { steps ->
+                        s.steps.forEach { step ->
+                            steps.put(JSONObject().put("label", step.label).put("durationMs", step.durationMs))
+                        }
+                    })
                     .put("round", s.round)
                     .put("rounds", s.rounds)
                     .put("stepDurationMs", s.stepDurationMs)

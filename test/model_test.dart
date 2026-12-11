@@ -259,6 +259,10 @@ void main() {
       expect(timer.round, 1);
       expect(timer.rounds, 10);
       expect(timer.stepRemaining, const Duration(seconds: 28));
+      expect(timer.steps, [
+        (label: 'Hold', duration: const Duration(seconds: 10)),
+        (label: 'Rest', duration: const Duration(seconds: 30)),
+      ]);
       expect(timer.totalRemaining, const Duration(seconds: 388));
       expect(state.finished, isEmpty);
     });

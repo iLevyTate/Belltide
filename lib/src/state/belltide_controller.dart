@@ -136,6 +136,7 @@ class BelltideController extends ChangeNotifier {
   Future<void> resume(String id) => _guard(() => _engine.resume(id));
 
   Future<void> skip(String id) => _guard(() => _engine.skip(id));
+  Future<void> navigate(String id, {int? stepIndex}) => _guard(() => _engine.navigate(id, stepIndex: stepIndex));
 
   Future<void> preview(ChimeSound sound) => _guard(() => _engine.previewSound(sound));
 
