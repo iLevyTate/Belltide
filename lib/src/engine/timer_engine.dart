@@ -17,6 +17,7 @@ abstract interface class TimerEngine {
 
   /// Jumps to the start of the next step.
   Future<void> skip(String id);
+  Future<void> navigate(String id, {int? stepIndex});
   Future<void> stop(String id);
   Future<void> stopAll();
 

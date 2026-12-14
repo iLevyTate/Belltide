@@ -80,6 +80,10 @@ class TimerService : Service() {
             ACTION_PAUSE -> id?.let { effects += engine.pause(it, now) }
             ACTION_RESUME -> id?.let { effects += engine.resume(it, now) }
             ACTION_SKIP -> id?.let { effects += engine.skip(it, now) }
+            ACTION_NAVIGATE -> id?.let {
+                val stepIndex = intent?.takeIf { it.hasExtra(EXTRA_STEP_INDEX) }?.getIntExtra(EXTRA_STEP_INDEX, -1)
+                effects += engine.navigate(it, now, stepIndex)
+            }
             ACTION_STOP -> id?.let { effects += engine.stop(it, now) }
             ACTION_PAUSE_ALL -> effects += engine.pauseAll(now)
             ACTION_RESUME_ALL -> effects += engine.resumeAll(now)
@@ -208,6 +212,7 @@ class TimerService : Service() {
         const val ACTION_PAUSE = PREFIX + "PAUSE"
         const val ACTION_RESUME = PREFIX + "RESUME"
         const val ACTION_SKIP = PREFIX + "SKIP"
+        const val ACTION_NAVIGATE = PREFIX + "NAVIGATE"
         const val ACTION_STOP = PREFIX + "STOP"
         const val ACTION_PAUSE_ALL = PREFIX + "PAUSE_ALL"
         const val ACTION_RESUME_ALL = PREFIX + "RESUME_ALL"
@@ -216,6 +221,7 @@ class TimerService : Service() {
 
         const val EXTRA_CONFIG = "config"
         const val EXTRA_TIMER_ID = "timerId"
+        private const val EXTRA_STEP_INDEX = "stepIndex"
 
         /** True while the service exists in this process. Main thread only. */
         @Volatile
@@ -230,9 +236,10 @@ class TimerService : Service() {
         }
 
         /** Sends a control action from the UI. Call while the app is in the foreground. */
-        fun send(context: Context, action: String, timerId: String? = null) {
+        fun send(context: Context, action: String, timerId: String? = null, stepIndex: Int? = null) {
             val intent = Intent(context, TimerService::class.java).setAction(action)
             if (timerId != null) intent.putExtra(EXTRA_TIMER_ID, timerId)
+            if (stepIndex != null) intent.putExtra(EXTRA_STEP_INDEX, stepIndex)
             when {
                 running -> context.startService(intent)
                 // Timers were persisted by a service that is gone: restore, then apply.

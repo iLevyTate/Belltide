@@ -24,6 +24,17 @@ void main() {
 
   tearDown(() => messenger.setMockMethodCallHandler(channel, null));
 
+  test('section navigation sends the timer and optional destination to Android', () async {
+    final engine = PlatformTimerEngine();
+    await engine.navigate('stretch');
+    await engine.navigate('stretch', stepIndex: 0);
+    expect(calls.map((call) => call.method), ['navigate', 'navigate']);
+    expect(calls.map((call) => call.arguments), [
+      {'id': 'stretch'},
+      {'id': 'stretch', 'stepIndex': 0},
+    ]);
+  });
+
   test('settings reach Android with the level, ducking and vibrate choices', () async {
     await PlatformTimerEngine().applySettings(
       const AppSettings(

@@ -45,6 +45,10 @@ class PlatformTimerEngine implements TimerEngine {
   Future<void> skip(String id) => _methods.invokeMethod('skip', {'id': id});
 
   @override
+  Future<void> navigate(String id, {int? stepIndex}) =>
+      _methods.invokeMethod('navigate', {'id': id, 'stepIndex': ?stepIndex});
+
+  @override
   Future<void> stop(String id) => _methods.invokeMethod('stop', {'id': id});
 
   @override

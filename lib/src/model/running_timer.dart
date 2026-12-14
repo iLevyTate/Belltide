@@ -26,6 +26,7 @@ class RunningTimer {
     required this.stepRemaining,
     required this.totalRemaining,
     required this.receivedAt,
+    this.steps = const [],
   });
 
   final String id;
@@ -36,6 +37,7 @@ class RunningTimer {
   final int stepIndex;
   final int stepCount;
   final String stepLabel;
+  final List<({String label, Duration duration})> steps;
 
   /// One-based round number. For an interval timer, the number of the next chime.
   final int round;
@@ -90,6 +92,13 @@ class RunningTimer {
       stepIndex: asInt('stepIndex'),
       stepCount: asInt('stepCount'),
       stepLabel: json['stepLabel'] as String? ?? '',
+      steps: List.unmodifiable([
+        for (final step in (json['steps'] as List<Object?>? ?? const []).whereType<Map<String, Object?>>())
+          (
+            label: step['label'] as String? ?? '',
+            duration: Duration(milliseconds: (step['durationMs'] as num?)?.toInt() ?? 0),
+          ),
+      ]),
       round: asInt('round'),
       rounds: asInt('rounds'),
       stepDuration: Duration(milliseconds: asInt('stepDurationMs')),

@@ -64,6 +64,9 @@ class FakeEngine implements TimerEngine {
   Future<void> skip(String id) async => calls.add('skip:$id');
 
   @override
+  Future<void> navigate(String id, {int? stepIndex}) async => calls.add('navigate:$id:$stepIndex');
+
+  @override
   Future<void> stop(String id) async => calls.add('stop:$id');
 
   @override
