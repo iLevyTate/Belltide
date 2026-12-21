@@ -53,24 +53,32 @@ jobs:
 
       - name: Compile Flutter Android
         if: matrix.build-mode == 'manual'
+        env:
+          GRADLE_USER_HOME: ${{ runner.temp }}/belltide-scan-gradle
         run: |
-          flutter pub get
-          flutter build apk --debug
+          # Only this scan uses a compiler supported by CodeQL. Keep compilation
+          # in the traced process so an existing Kotlin daemon cannot hide files.
+          install -Dm644 tool/codeql.gradle "$GRADLE_USER_HOME/init.d/codeql.gradle"
+          echo 'kotlin.compiler.execution.strategy=in-process' > "$GRADLE_USER_HOME/gradle.properties"
+          flutter pub get --enforce-lockfile
+          flutter build apk --debug --no-pub
+          cd android
+          ./gradlew :app:compileDebugUnitTestKotlin :app:compileDebugUnitTestJavaWithJavac
 
       - name: Analyze source
         uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: /language:${{ matrix.language }}
           output: ${{ runner.temp }}/belltide-sarif
-          # The first run validates extraction while default setup serves live alerts.
+          # Live on this repo. Only the initial migration dry run disables uploads.
           upload: ${{ vars.CODEQL_ADVANCED_UPLOAD == 'true' && 'always' || 'never' }}
 
-      - name: Verify Kotlin application sources were extracted
+      - name: Verify all tracked Kotlin and Java sources were extracted
         if: matrix.language == 'java-kotlin'
         run: |
-          unzip -Z1 "$RUNNER_TEMP/belltide-codeql/java/src.zip" > "$RUNNER_TEMP/belltide-sources.txt"
-          files=$(grep -cE '(^|/)android/app/src/main/kotlin/.+\.kt$' "$RUNNER_TEMP/belltide-sources.txt")
-          printf 'Kotlin application files in source archive: %s\n' "$files"
+          python3 -B tool/test_verify_codeql_sources.py
+          git diff --exit-code HEAD -- '*.kt' '*.java'
+          python3 tool/verify_codeql_sources.py "$RUNNER_TEMP/belltide-codeql/java/src.zip"
 
       - name: Report result count
         run: jq '[.runs[].results[]?] | length' "$RUNNER_TEMP"/belltide-sarif/*.sarif
