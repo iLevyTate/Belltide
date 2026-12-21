@@ -1,0 +1,21 @@
+// Temporary until CodeQL can extract Kotlin 2.5 (github/codeql#23167).
+// Only CodeQL loads this script. Keep the Android plugin, dependencies and
+// source sets intact. Regular CI builds and tests the project's own compiler.
+gradle.beforeProject { project ->
+    project.pluginManager.withPlugin('org.jetbrains.kotlin.android') {
+        def plugin = project.plugins.getPlugin('org.jetbrains.kotlin.android').pluginVersion
+        def supported = '2.4.21'
+        if (!(plugin in [supported, '2.5.0'])) {
+            throw new GradleException("Review CodeQL compiler support for Kotlin ${plugin}")
+        }
+        def compiler = project.extensions.getByName('kotlin').compilerVersion
+        if (plugin == '2.5.0') {
+            compiler.set(supported)
+        }
+        compiler.finalizeValue()
+        if (compiler.get() != supported) {
+            throw new GradleException("Unexpected Kotlin compiler: ${compiler.get()}")
+        }
+        project.logger.lifecycle("CodeQL ${project.path}: Kotlin plugin ${plugin}, compiler ${compiler.get()}")
+    }
+}
