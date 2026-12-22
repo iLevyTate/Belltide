@@ -62,7 +62,7 @@ dependencies {
 
     testImplementation("junit:junit:4.13.2")
     // android.jar only has stubs for org.json; the real one runs the JSON tests on the JVM.
-    testImplementation("org.json:json:20260814")
+    testImplementation("org.json:json:20261213")
 }
 
 flutter {
