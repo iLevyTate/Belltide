@@ -41,7 +41,7 @@ jobs:
         if: matrix.build-mode == 'manual'
         with:
           channel: stable
-          flutter-version: 3.50.3
+          flutter-version: 3.50.4
           cache: true
 
       - name: Initialize CodeQL
