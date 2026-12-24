@@ -49,6 +49,8 @@ data class TimerConfig(
     val finishSound: String,
     /** When set, each stretch of running time is logged to this task. */
     val task: TaskLink? = null,
+    val manualAdvance: Boolean = false,
+    val following: List<TimerConfig> = emptyList(),
 ) {
     init {
         require(steps.isNotEmpty()) { "A timer needs at least one step" }

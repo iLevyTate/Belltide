@@ -24,4 +24,6 @@
         <item quantity="one">%d timer</item>
         <item quantity="other">%d timers</item>
     </plurals>
+    <string name="action_start_step">Start step</string>
+    <string name="notif_ready_detail">Ready · %1$s · %2$s</string>
 </resources>

@@ -62,10 +62,14 @@ class TimerNotifications(private val context: Context) {
         s.taskName?.let { builder.setSubText(it) }
         if (s.paused) {
             builder.setContentText(
-                context.getString(R.string.notif_paused_detail, stepText(s), clock(s.stepRemainingMs)),
+                context.getString(
+                    if (s.waiting) R.string.notif_ready_detail else R.string.notif_paused_detail,
+                    stepText(s), clock(s.stepRemainingMs),
+                ),
             )
             builder.setShowWhen(false)
-            builder.addAction(action(R.drawable.ic_action_play, R.string.action_resume, TimerService.ACTION_RESUME, s.id))
+            val label = if (s.waiting) R.string.action_start_step else R.string.action_resume
+            builder.addAction(action(R.drawable.ic_action_play, label, TimerService.ACTION_RESUME, s.id))
         } else {
             builder.setContentText(stepText(s))
             countdown(builder, s.stepRemainingMs)

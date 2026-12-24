@@ -339,7 +339,7 @@ class _EditorScreenState extends State<EditorScreen> {
               secondary: const Icon(Icons.all_inclusive),
               title: const Text('Repeat until stopped'),
               value: p.repeatsForever,
-              onChanged: (v) => _update((p) => p.copyWith(rounds: v ? 0 : 10)),
+              onChanged: (v) => _update((p) => p.copyWith(clearNext: v, rounds: v ? 0 : 10)),
             ),
             if (!p.repeatsForever)
               CountTile(
@@ -348,6 +348,20 @@ class _EditorScreenState extends State<EditorScreen> {
                 value: p.rounds,
                 max: TimerPreset.maxRounds,
                 onChanged: (v) => _update((p) => p.copyWith(rounds: v)),
+              ),
+            SwitchListTile(
+              secondary: const Icon(Icons.pause_circle_outline),
+              title: const Text('Start each next step manually'),
+              subtitle: const Text('Wait between steps and rounds. Press play to start or skip to bypass.'),
+              value: p.manualAdvance,
+              onChanged: (v) => _update((p) => p.copyWith(manualAdvance: v)),
+            ),
+            if (!p.repeatsForever)
+              ValueTile(
+                icon: Icons.link,
+                title: 'After the last round',
+                value: p.nextId == null ? 'Finish' : _controller.presetById(p.nextId!)?.displayName ?? 'Missing · Finish',
+                onTap: _pickNext,
               ),
             const SectionHeader('Start and finish'),
             ValueTile(
@@ -362,7 +376,7 @@ class _EditorScreenState extends State<EditorScreen> {
               value: p.startChime,
               onChanged: (v) => _update((p) => p.copyWith(startChime: v)),
             ),
-            if (!p.repeatsForever)
+            if (!p.repeatsForever && (p.nextId == null || _controller.presetById(p.nextId!) == null))
               SoundTile(
                 title: 'Finish sound',
                 sound: p.finishSound,
@@ -375,6 +389,28 @@ class _EditorScreenState extends State<EditorScreen> {
         ),
       ],
     );
+  }
+
+  Future<void> _pickNext() async {
+    final choices = _controller.presets.where((p) =>
+      !p.isInterval && p.id != _draft.id && !_controller.following(p).any((next) => next.id == _draft.id));
+    final id = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('After the last round'),
+        children: [
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text('Continue with another saved sequence. The entire run uses the first timer’s ClickUp task.'),
+          ),
+          ListTile(title: const Text('Finish'), onTap: () => Navigator.pop(context, '')),
+          for (final p in choices)
+            ListTile(title: Text(p.displayName), onTap: () => Navigator.pop(context, p.id)),
+          if (choices.isEmpty) const ListTile(title: Text('Save another sequence to link it here.')),
+        ],
+      ),
+    );
+    if (mounted && id != null) _update((p) => p.copyWith(nextId: id, clearNext: id.isEmpty));
   }
 
   void _addStep() {

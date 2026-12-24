@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../data/sample_presets.dart';
 import '../model/timer_preset.dart';
 import '../state/belltide_scope.dart';
 import '../state/clickup_scope.dart';
@@ -67,7 +68,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!controller.loaded) {
       body = const Center(child: CircularProgressIndicator());
     } else if (presets.isEmpty) {
-      body = _EmptyState(onCreate: (kind) => _create(context, kind));
+      body = _EmptyState(onPomodoro: () => _pomodoro(context), onCreate: (kind) => _create(context, kind));
     } else {
       body = ListView.builder(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 96),
@@ -91,9 +92,8 @@ class _HomeScreenState extends State<HomeScreen> {
           IconButton(
             tooltip: 'Settings',
             icon: const Icon(Icons.settings_outlined),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
-            ),
+            onPressed: () =>
+                Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen())),
           ),
         ],
       ),
@@ -108,14 +108,16 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Future<void> _pomodoro(BuildContext context) => openEditor(context, pomodoro(), isNew: true);
+
   Future<void> _chooseKind(BuildContext context) async {
-    final kind = await showModalBottomSheet<TimerKind>(
+    final draft = await showModalBottomSheet<TimerPreset>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        child: ListView(
+          shrinkWrap: true,
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
@@ -126,14 +128,20 @@ class _HomeScreenState extends State<HomeScreen> {
                 leading: Icon(_kindIcon(kind)),
                 title: Text(_kindTitle(kind)),
                 subtitle: Text(_kindDescription(kind)),
-                onTap: () => Navigator.pop(context, kind),
+                onTap: () => Navigator.pop(context, BelltideScope.read(context).draft(kind)),
               ),
+            ListTile(
+              leading: const Icon(Icons.timer_outlined),
+              title: const Text('Pomodoro'),
+              subtitle: const Text('Four 25-minute focus blocks with 5-minute breaks and a final 15-minute break.'),
+              onTap: () => Navigator.pop(context, pomodoro()),
+            ),
             const SizedBox(height: 8),
           ],
         ),
       ),
     );
-    if (kind != null && context.mounted) await _create(context, kind);
+    if (draft != null && context.mounted) await openEditor(context, draft, isNew: true);
   }
 
   Future<void> _create(BuildContext context, TimerKind kind) {
@@ -152,7 +160,9 @@ String _kindDescription(TimerKind kind) => kind == TimerKind.interval
     : 'Steps like hold and rest, each with its own sound, repeated for rounds.';
 
 class _EmptyState extends StatelessWidget {
-  const _EmptyState({required this.onCreate});
+  const _EmptyState({required this.onCreate, required this.onPomodoro});
+
+  final VoidCallback onPomodoro;
 
   final ValueChanged<TimerKind> onCreate;
 
@@ -184,6 +194,11 @@ class _EmptyState extends StatelessWidget {
                   label: Text(_kindTitle(kind)),
                 ),
               ),
+            FilledButton.tonalIcon(
+              onPressed: onPomodoro,
+              icon: const Icon(Icons.timer_outlined),
+              label: const Text('Pomodoro'),
+            ),
           ],
         ),
       ),

@@ -136,6 +136,8 @@ class TimerPreset {
     this.leadIn = Duration.zero,
     this.startChime = false,
     this.finishSound = ChimeSound.none,
+    this.manualAdvance = false,
+    this.nextId,
     this.task,
   });
 
@@ -183,6 +185,8 @@ class TimerPreset {
 
   /// The ClickUp task this timer logs time to, if any.
   final TaskLink? task;
+  final bool manualAdvance;
+  final String? nextId;
 
   bool get isInterval => kind == TimerKind.interval;
   bool get repeatsForever => rounds == 0;
@@ -231,6 +235,9 @@ class TimerPreset {
     bool? startChime,
     ChimeSound? finishSound,
     TaskLink? task,
+    bool? manualAdvance,
+    String? nextId,
+    bool clearNext = false,
     bool clearTask = false,
   }) {
     return TimerPreset(
@@ -242,6 +249,8 @@ class TimerPreset {
       leadIn: leadIn ?? this.leadIn,
       startChime: startChime ?? this.startChime,
       finishSound: finishSound ?? this.finishSound,
+      manualAdvance: manualAdvance ?? this.manualAdvance,
+      nextId: clearNext ? null : nextId ?? this.nextId,
       task: clearTask ? null : (task ?? this.task),
     );
   }
@@ -250,6 +259,7 @@ class TimerPreset {
   Map<String, Object?> toEngineJson() {
     final interval = isInterval;
     return {
+      if (!interval && manualAdvance) 'manualAdvance': true,
       'id': id,
       'name': displayName,
       'kind': kind.name,
@@ -282,6 +292,8 @@ class TimerPreset {
     'leadInMs': leadIn.inMilliseconds,
     'startChime': startChime,
     'finishSound': finishSound.id,
+    if (manualAdvance) 'manualAdvance': true,
+    if (nextId != null) 'nextId': nextId,
     if (task != null) 'task': task!.toJson(),
   };
 
@@ -299,6 +311,8 @@ class TimerPreset {
       leadIn: Duration(milliseconds: (json['leadInMs'] as num?)?.toInt() ?? 0),
       startChime: json['startChime'] as bool? ?? false,
       finishSound: ChimeSound.fromId(json['finishSound'], fallback: ChimeSound.none),
+      manualAdvance: json['manualAdvance'] == true,
+      nextId: json['nextId'] as String?,
       task: TaskLink.fromJson(json['task']),
     );
   }
