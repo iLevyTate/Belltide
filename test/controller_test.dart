@@ -12,6 +12,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/fakes.dart';
 
 void main() {
+  test('sequence links stop at a cycle, a missing timer or an infinite timer', () async {
+    final h = Harness();
+    await h.controller.load();
+    final first = h.controller.presets[1];
+    final second = h.controller.presets.last;
+    final linked = first.copyWith(nextId: second.id);
+    await h.controller.savePreset(linked);
+    await h.controller.savePreset(second.copyWith(rounds: 1, nextId: first.id));
+    expect(h.controller.following(linked).map((p) => p.id), [second.id]);
+    expect(h.controller.following(linked.copyWith(rounds: 0)), isEmpty);
+    await h.controller.deletePreset(second.id);
+    expect(h.controller.following(linked), isEmpty);
+  });
+
   test('first launch adds and saves the sample timers', () async {
     final h = Harness();
     await h.controller.load();

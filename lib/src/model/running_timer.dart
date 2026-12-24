@@ -26,6 +26,7 @@ class RunningTimer {
     required this.stepRemaining,
     required this.totalRemaining,
     required this.receivedAt,
+    this.waiting = false,
     this.steps = const [],
   });
 
@@ -33,6 +34,7 @@ class RunningTimer {
   final String name;
   final TimerKind kind;
   final bool paused;
+  final bool waiting;
   final bool inLeadIn;
   final int stepIndex;
   final int stepCount;
@@ -87,6 +89,7 @@ class RunningTimer {
       id: json['id'] as String? ?? '',
       name: json['name'] as String? ?? '',
       kind: TimerKind.fromName(json['kind']),
+      waiting: json['waiting'] == true,
       paused: json['status'] == 'paused',
       inLeadIn: json['inLeadIn'] as bool? ?? false,
       stepIndex: asInt('stepIndex'),

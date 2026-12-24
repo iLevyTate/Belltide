@@ -40,6 +40,43 @@ Future<void> reveal(WidgetTester tester, Finder finder) async {
 }
 
 void main() {
+  testWidgets('New timer saves a single Pomodoro cycle with a final long break', (tester) async {
+    final h = await pumpApp(tester);
+    await tester.tap(find.text('New timer'));
+    await settle(tester);
+    await tester.tap(find.text('Pomodoro'));
+    await settle(tester);
+    await tester.tap(find.text('Save'));
+    await settle(tester);
+    final p = h.controller.presets.last;
+    expect(p.name, 'Pomodoro');
+    expect(p.rounds, 1);
+    expect(p.steps.map((s) => s.duration.inMinutes), [25, 5, 25, 5, 25, 5, 25, 15]);
+    expect(p.steps.map((s) => s.id).toSet(), hasLength(8));
+    expect(p.total, const Duration(minutes: 130));
+  });
+
+  testWidgets('manual start and a linked sequence can be saved together', (tester) async {
+    final h = await pumpApp(tester);
+    await tester.tap(find.text('Stretch holds'));
+    await settle(tester);
+    final toggle = find.text('Start each next step manually');
+    await reveal(tester, toggle);
+    await tester.tap(toggle);
+    final next = find.text('After the last round');
+    await reveal(tester, next);
+    await tester.tap(next);
+    await settle(tester);
+    await tester.tap(find.text('Focus and break').last);
+    await settle(tester);
+    await tester.tap(find.text('Save'));
+    await settle(tester);
+    final saved = TimerPreset.fromJson(h.controller.presets[1].toJson());
+    expect(saved.manualAdvance, isTrue);
+    expect(saved.toEngineJson()['manualAdvance'], isTrue);
+    expect(h.controller.following(saved).single.name, 'Focus and break');
+  });
+
   testWidgets('home lists the sample timers with summaries', (tester) async {
     await pumpApp(tester);
     expect(find.text('Belltide'), findsOneWidget);

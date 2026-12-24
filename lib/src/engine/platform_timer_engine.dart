@@ -27,13 +27,17 @@ class PlatformTimerEngine implements TimerEngine {
   final StreamController<void> _audioChanges = StreamController<void>.broadcast();
 
   @override
-  late final Stream<EngineState> states = _events
-      .receiveBroadcastStream()
-      .map((event) => EngineState.fromJson(event as String, _clock.now()));
+  late final Stream<EngineState> states = _events.receiveBroadcastStream().map(
+    (event) => EngineState.fromJson(event as String, _clock.now()),
+  );
 
   @override
-  Future<void> start(TimerPreset preset) =>
-      _methods.invokeMethod('start', {'config': jsonEncode(preset.toEngineJson())});
+  Future<void> start(TimerPreset preset, {List<TimerPreset> following = const []}) => _methods.invokeMethod('start', {
+    'config': jsonEncode({
+      ...preset.toEngineJson(),
+      if (following.isNotEmpty) 'following': [for (final p in following) p.copyWith(clearTask: true).toEngineJson()],
+    }),
+  });
 
   @override
   Future<void> pause(String id) => _methods.invokeMethod('pause', {'id': id});
@@ -70,9 +74,8 @@ class PlatformTimerEngine implements TimerEngine {
   });
 
   @override
-  Future<AudioStatus> audioStatus() async => AudioStatus.fromJson(
-    await _methods.invokeMapMethod<Object?, Object?>('audioStatus') ?? const {},
-  );
+  Future<AudioStatus> audioStatus() async =>
+      AudioStatus.fromJson(await _methods.invokeMapMethod<Object?, Object?>('audioStatus') ?? const {});
 
   @override
   Stream<void> get audioChanges => _audioChanges.stream;

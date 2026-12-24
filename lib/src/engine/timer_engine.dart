@@ -11,7 +11,7 @@ abstract interface class TimerEngine {
   Stream<EngineState> get states;
 
   /// Starts [preset], restarting it if it is already running.
-  Future<void> start(TimerPreset preset);
+  Future<void> start(TimerPreset preset, {List<TimerPreset> following = const []});
   Future<void> pause(String id);
   Future<void> resume(String id);
 

@@ -49,7 +49,7 @@ class FakeEngine implements TimerEngine {
   void emit(EngineState state) => _states.add(state);
 
   @override
-  Future<void> start(TimerPreset preset) async {
+  Future<void> start(TimerPreset preset, {List<TimerPreset> following = const []}) async {
     calls.add('start:${preset.id}');
     started.add(preset);
   }

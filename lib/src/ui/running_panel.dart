@@ -124,7 +124,7 @@ class _RunningPanelState extends State<RunningPanel> with SingleTickerProviderSt
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      t.paused ? 'Paused · $_phase' : _phase,
+                      t.waiting ? 'Ready · $_phase' : t.paused ? 'Paused · $_phase' : _phase,
                       style: theme.textTheme.titleSmall?.copyWith(color: scheme.primary),
                     ),
                     Semantics(
@@ -163,7 +163,7 @@ class _RunningPanelState extends State<RunningPanel> with SingleTickerProviderSt
           Row(
             children: [
               IconButton.filled(
-                tooltip: t.paused ? 'Resume' : 'Pause',
+                tooltip: t.waiting ? 'Start step' : t.paused ? 'Resume' : 'Pause',
                 icon: Icon(t.paused ? Icons.play_arrow_rounded : Icons.pause_rounded),
                 onPressed: () => t.paused ? controller.resume(t.id) : controller.pause(t.id),
               ),

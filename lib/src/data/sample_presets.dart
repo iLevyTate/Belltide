@@ -51,3 +51,24 @@ TimerPreset focusAndBreak({String Function() id = newId}) => TimerPreset(
   startChime: true,
   finishSound: ChimeSound.gong,
 );
+
+/// Four focus blocks. The long break replaces the last short break.
+TimerPreset pomodoro({String Function() id = newId}) => TimerPreset(
+  id: id(),
+  name: 'Pomodoro',
+  kind: TimerKind.sequence,
+  rounds: 1,
+  startChime: true,
+  finishSound: ChimeSound.gong,
+  steps: [
+    for (var i = 1; i <= 4; i++) ...[
+      TimerStep(id: id(), label: 'Focus $i', duration: const Duration(minutes: 25), sound: ChimeSound.bell),
+      TimerStep(
+        id: id(),
+        label: i == 4 ? 'Long break' : 'Break',
+        duration: Duration(minutes: i == 4 ? 15 : 5),
+        sound: ChimeSound.doubleBell,
+      ),
+    ],
+  ],
+);
