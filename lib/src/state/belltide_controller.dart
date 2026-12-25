@@ -111,6 +111,20 @@ class BelltideController extends ChangeNotifier {
 
   Future<void> setRunning(TimerPreset preset, bool on) => on ? start(preset) : stop(preset.id);
 
+  /// Resolve links once per run so edits cannot change an active timer.
+  List<TimerPreset> following(TimerPreset preset) {
+    final result = <TimerPreset>[];
+    final seen = {preset.id};
+    var current = preset;
+    while (!current.repeatsForever && current.nextId != null) {
+      final next = presetById(current.nextId!);
+      if (next == null || next.isInterval || !seen.add(next.id) || next.validate() != null) break;
+      result.add(next);
+      current = next;
+    }
+    return result;
+  }
+
   Future<void> start(TimerPreset preset) async {
     if (preset.validate() != null) return;
     _setPending(preset.id, true);
@@ -123,7 +137,7 @@ class BelltideController extends ChangeNotifier {
         }
       });
     }
-    await _guard(() => _engine.start(preset));
+    await _guard(() => _engine.start(preset, following: following(preset)));
   }
 
   Future<void> stop(String id) async {

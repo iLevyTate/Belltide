@@ -13,6 +13,7 @@ class RunningTimer(
     var segmentStartMs: Long? = null,
     /** Active time up to which chimes inside steps have been handled. */
     var repeatCursorMs: Long = -1,
+    var waiting: Boolean = false,
 ) {
     val timeline = Timeline(config)
     val paused: Boolean get() = pausedAtMs != null
@@ -23,7 +24,7 @@ sealed interface EngineEffect {
     val timerId: String
 
     /** A timer reached a new step (or finished); its displayed state changed. */
-    data class Advanced(override val timerId: String) : EngineEffect
+    data class Advanced(override val timerId: String, val sequenceChanged: Boolean = false) : EngineEffect
 
     /** Play a chime now. */
     data class Play(override val timerId: String, val sound: String) : EngineEffect
@@ -65,6 +66,7 @@ data class TimerSnapshot(
     val activeMs: Long,
     /** Name of the linked ClickUp task, if any. */
     val taskName: String? = null,
+    val waiting: Boolean = false,
 )
 
 /**
@@ -107,7 +109,8 @@ class TimerEngine(
     /** Adds timers recovered after a restart without replaying chimes they missed. */
     fun restore(restored: List<RunningTimer>, now: Long): List<EngineEffect> {
         val effects = mutableListOf<EngineEffect>()
-        for (timer in restored) {
+        for (saved in restored) {
+            val timer = advanceSequence(saved, now, effects)
             val k = timer.timeline.lastBoundaryAt(timer.activeMs(now))
             val finish = timer.timeline.finishBoundary
             if (finish != null && k >= finish) {
@@ -138,7 +141,11 @@ class TimerEngine(
         timer.anchorMs += now - pausedAt
         timer.pausedAtMs = null
         timer.segmentStartMs = now
-        return listOf(EngineEffect.Advanced(id))
+        val sound = if (timer.waiting && timer.nextBoundary > 0) {
+            timer.timeline.soundForBoundary(timer.nextBoundary - 1)
+        } else null
+        timer.waiting = false
+        return listOfNotNull(sound?.let { EngineEffect.Play(id, it) }, EngineEffect.Advanced(id))
     }
 
     fun pauseAll(now: Long): List<EngineEffect> = timers.keys.toList().flatMap { pause(it, now) }
@@ -156,14 +163,26 @@ class TimerEngine(
     fun skip(id: String, now: Long): List<EngineEffect> {
         val timer = timers[id] ?: return emptyList()
         val active = timer.activeMs(now)
-        val target = maxOf(timer.timeline.lastBoundaryAt(active + toleranceMs) + 1, timer.nextBoundary)
+        val reached = if (timer.config.manualAdvance) active else active + toleranceMs
+        val target = maxOf(timer.timeline.lastBoundaryAt(reached) + 1, timer.nextBoundary)
         timer.anchorMs -= timer.timeline.boundaryTime(target) - active
         // Chimes inside the skipped part of the step never ring.
         timer.repeatCursorMs = maxOf(timer.repeatCursorMs, timer.timeline.boundaryTime(target))
-        if (!timer.paused) return tick(now) + EngineEffect.Advanced(id)
-
         val finish = timer.timeline.finishBoundary
+        if (!timer.paused) {
+            if (timer.config.manualAdvance && (finish == null || target < finish)) {
+                timer.nextBoundary = target + 1
+                val sound = timer.timeline.soundForBoundary(target)
+                return listOfNotNull(sound?.let { EngineEffect.Play(id, it) }, EngineEffect.Advanced(id))
+            }
+            return tick(now) + EngineEffect.Advanced(id)
+        }
+
         if (finish != null && target >= finish) {
+            if (timer.config.following.isNotEmpty()) {
+                timers[id] = nextSequence(timer, timer.pausedAtMs!!)
+                return listOf(EngineEffect.Advanced(id))
+            }
             timers.remove(id)
             return endSegment(timer, now) + EngineEffect.Finished(id, timer.config.name)
         }
@@ -201,15 +220,61 @@ class TimerEngine(
         return if (sound == null) listOf(advanced) else listOf(EngineEffect.Play(id, sound), advanced)
     }
 
+    // Keep the original card, task and logging segment across sequence changes.
+    private fun nextSequence(timer: RunningTimer, at: Long): RunningTimer {
+        val config = timer.config
+        val next = config.following.first().copy(
+            id = config.id, task = config.task, following = config.following.drop(1),
+        )
+        return RunningTimer(
+            next, anchorMs = at, pausedAtMs = timer.pausedAtMs, segmentStartMs = timer.segmentStartMs,
+            waiting = timer.waiting,
+            nextBoundary = if (timer.paused && next.leadInMs == 0L) 1 else 0,
+        )
+    }
+
+    /** Stop at the first manual boundary even if Android woke several steps late. */
+    private fun advanceSequence(
+        initial: RunningTimer,
+        now: Long,
+        effects: MutableList<EngineEffect>,
+    ): RunningTimer {
+        var timer = initial
+        while (!timer.paused) {
+            val active = timer.activeMs(now)
+            val boundary = maxOf(1L, timer.nextBoundary)
+            val timeline = timer.timeline
+            if (timer.config.manualAdvance && boundary != timeline.finishBoundary) {
+                val at = timeline.boundaryTime(boundary)
+                if (active < at) break
+                timer.pausedAtMs = timer.anchorMs + at
+                timer.nextBoundary = boundary + 1
+                timer.repeatCursorMs = at
+                timer.waiting = true
+                effects += endSegment(timer, timer.anchorMs + at)
+                effects += EngineEffect.Advanced(timer.config.id)
+                break
+            }
+            val end = timeline.totalMs ?: break
+            if (active < end || timer.config.following.isEmpty()) break
+            timer = nextSequence(timer, timer.anchorMs + end)
+            effects += EngineEffect.Advanced(timer.config.id, sequenceChanged = true)
+        }
+        return timer
+    }
+
     /** Handles every boundary, and every chime inside a step, reached by [now]. */
     fun tick(now: Long): List<EngineEffect> {
         val effects = mutableListOf<EngineEffect>()
-        val iterator = timers.values.iterator()
+        val iterator = timers.entries.iterator()
         while (iterator.hasNext()) {
-            val timer = iterator.next()
+            val entry = iterator.next()
+            val timer = advanceSequence(entry.value, now, effects)
+            if (timer !== entry.value) entry.setValue(timer)
             if (timer.paused) continue
             val active = timer.activeMs(now)
-            val reached = active + toleranceMs
+            // Never consume a manual stop or a handoff early.
+            val reached = if (timer.config.manualAdvance || timer.config.following.isNotEmpty()) active else active + toleranceMs
             val k = timer.timeline.lastBoundaryAt(reached)
             val repeat = timer.timeline.lastRepeatAt(reached)?.takeIf { it.atMs > timer.repeatCursorMs }
             timer.repeatCursorMs = maxOf(timer.repeatCursorMs, reached)
@@ -278,6 +343,7 @@ class TimerEngine(
             totalRemainingMs = total?.let { (it - active).coerceAtLeast(0) } ?: -1,
             activeMs = active,
             taskName = config.task?.name,
+            waiting = timer.waiting,
         )
     }
 }

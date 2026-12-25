@@ -42,6 +42,8 @@ class TimerCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(preset.displayName, style: theme.textTheme.titleMedium),
+                        if (running != null && running.name != preset.displayName)
+                          Text('Now running · ${running.name}', style: theme.textTheme.titleSmall),
                         const SizedBox(height: 2),
                         Text(
                           presetSummary(preset),

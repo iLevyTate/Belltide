@@ -26,6 +26,14 @@ The v1 feature set and the optional ClickUp integration are implemented and cove
 
 The app opens with three sample timers (a five-minute mindfulness bell, stretch holds, and a 50/10 focus and break cycle whose break rings a soft tone every 30 seconds). Edit or delete them freely.
 
+### Pomodoro and linked sequences
+
+Choose **New timer → Pomodoro** and save to run four 25-minute focus blocks. The first three have 5-minute breaks and the last has a 15-minute break. The preset stops after 130 minutes.
+
+In the sequence editor, **Start each next step manually** holds the next step at its full duration between steps and rounds. Press play to start it or skip to bypass it. Waiting time is excluded from ClickUp logging.
+
+For a fixed number of rounds, choose **After the last round** to continue with another saved sequence. For example, repeat a focus and break pair four times, then link a cooldown. The next sequence uses its own countdown and start sound. The original timer card and ClickUp task stay active throughout. Links are read when you start, so edits apply on the next run. A missing link ends the chain.
+
 ### ClickUp integration (optional)
 
 Search tasks and subtasks, attach a timer to one, and run several timers for different tasks at once while each stays in sync with its task.

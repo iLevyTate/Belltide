@@ -113,7 +113,10 @@ class TimerService : Service() {
             schedule()
             return
         }
-        sync(effects, persist = effects.any { it is EngineEffect.Finished })
+        val persist = effects.any {
+            it is EngineEffect.Finished || (it is EngineEffect.Advanced && it.sequenceChanged)
+        }
+        sync(effects, persist = persist)
     }
 
     /** Queues finished stretches of running time for timers linked to a ClickUp task. */

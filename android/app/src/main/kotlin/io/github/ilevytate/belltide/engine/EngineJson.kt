@@ -27,6 +27,10 @@ object EngineJson {
             leadInMs = o.optLong("leadInMs", 0),
             startChime = o.optBoolean("startChime", false),
             finishSound = o.optString("finishSound", TimerConfig.SOUND_NONE),
+            manualAdvance = o.optBoolean("manualAdvance"),
+            following = o.optJSONArray("following")?.let { queue ->
+                List(queue.length()) { parseConfig(queue.getJSONObject(it)) }
+            }.orEmpty(),
             task = o.optJSONObject("task")?.let { t ->
                 TaskLink(
                     taskId = t.getString("id"),
@@ -57,6 +61,8 @@ object EngineJson {
         .put("startChime", c.startChime)
         .put("finishSound", c.finishSound)
         .also { o ->
+            if (c.manualAdvance) o.put("manualAdvance", true)
+            if (c.following.isNotEmpty()) o.put("following", JSONArray(c.following.map { configToJson(it) }))
             c.task?.let { t ->
                 o.put("task", JSONObject().put("id", t.taskId).put("teamId", t.teamId).put("name", t.name))
             }
@@ -70,6 +76,7 @@ object EngineJson {
                     .put("id", s.id)
                     .put("name", s.name)
                     .put("kind", s.kind)
+                    .also { if (s.waiting) it.put("waiting", true) }
                     .put("status", if (s.paused) "paused" else "running")
                     .put("inLeadIn", s.inLeadIn)
                     .put("stepIndex", s.stepIndex)
@@ -100,6 +107,8 @@ object EngineJson {
             arr.put(
                 JSONObject()
                     .put("config", configToJson(t.config))
+                    .put("nextBoundary", t.nextBoundary)
+                    .put("waiting", t.waiting)
                     .put("anchorMs", t.anchorMs)
                     .put("pausedAtMs", t.pausedAtMs ?: JSONObject.NULL)
                     .put("segmentStartMs", t.segmentStartMs ?: JSONObject.NULL),
@@ -115,6 +124,8 @@ object EngineJson {
                 val o = arr.getJSONObject(i)
                 RunningTimer(
                     config = parseConfig(o.getJSONObject("config")),
+                    nextBoundary = o.optLong("nextBoundary"),
+                    waiting = o.optBoolean("waiting"),
                     anchorMs = o.getLong("anchorMs"),
                     pausedAtMs = if (o.isNull("pausedAtMs")) null else o.getLong("pausedAtMs"),
                     segmentStartMs = if (o.isNull("segmentStartMs")) null else o.getLong("segmentStartMs"),

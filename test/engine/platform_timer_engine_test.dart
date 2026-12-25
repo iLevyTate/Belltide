@@ -1,3 +1,7 @@
+import 'dart:convert';
+
+import 'package:belltide/src/data/sample_presets.dart';
+import 'package:belltide/src/model/task_link.dart';
 import 'package:belltide/src/engine/platform_timer_engine.dart';
 import 'package:belltide/src/model/app_settings.dart';
 import 'package:belltide/src/model/audio_status.dart';
@@ -23,6 +27,17 @@ void main() {
   });
 
   tearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+  test('linked timers send their steps without forwarding another ClickUp task', () async {
+    const task = TaskLink(taskId: 'other', teamId: 'team', name: 'Other task');
+    await PlatformTimerEngine().start(pomodoro(), following: [focusAndBreak().copyWith(task: task)]);
+    final args = calls.single.arguments as Map;
+    final config = jsonDecode(args['config'] as String) as Map;
+    final next = (config['following'] as List).single as Map;
+    expect(next['name'], 'Focus and break');
+    expect(next.containsKey('task'), isFalse);
+    expect(next['steps'], hasLength(2));
+  });
 
   test('section navigation sends the timer and optional destination to Android', () async {
     final engine = PlatformTimerEngine();
@@ -57,10 +72,7 @@ void main() {
 
   test('reads the phone volume and ringer mode', () async {
     final status = await PlatformTimerEngine().audioStatus();
-    expect(
-      status,
-      const AudioStatus(volume: 3, maxVolume: 7, ringer: RingerMode.vibrate, headphones: true),
-    );
+    expect(status, const AudioStatus(volume: 3, maxVolume: 7, ringer: RingerMode.vibrate, headphones: true));
     expect(status.silenced, isTrue);
     expect(status.muted, isFalse);
   });
