@@ -58,7 +58,7 @@ kotlin {
 
 dependencies {
     // 1.19+ requires compileSdk 37; Flutter 3.50 compiles against 36.
-    implementation("androidx.core:core-ktx:1.18.0")
+    implementation("androidx.core:core-ktx:1.20.0")
 
     testImplementation("junit:junit:4.13.2")
     // android.jar only has stubs for org.json; the real one runs the JSON tests on the JVM.
