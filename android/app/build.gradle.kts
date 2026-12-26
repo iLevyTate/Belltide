@@ -15,7 +15,8 @@ if (hasReleaseKey) keystorePropertiesFile.inputStream().use { keystoreProperties
 
 android {
     namespace = "io.github.ilevytate.belltide"
-    compileSdk = flutter.compileSdkVersion
+    // AndroidX Core 1.20 needs API 37. Flutter 3.50 defaults to 36.
+    compileSdk = maxOf(37, flutter.compileSdkVersion)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -57,7 +58,6 @@ kotlin {
 }
 
 dependencies {
-    // 1.19+ requires compileSdk 37; Flutter 3.50 compiles against 36.
     implementation("androidx.core:core-ktx:1.20.0")
 
     testImplementation("junit:junit:4.13.2")
